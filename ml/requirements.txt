@@ -1,0 +1,13 @@
+pandas>=2.2
+numpy
+scikit-learn>=1.5
+xgboost>=2.0
+shap
+ruptures
+fastapi>=0.115
+uvicorn[standard]>=0.30
+httpx>=0.27
+pydantic>=2
+joblib
+pytest>=8
+ruff
