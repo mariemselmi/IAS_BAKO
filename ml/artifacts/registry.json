@@ -224,5 +224,67 @@
     "beats_baseline": false,
     "blocked": "drifts are injected (augmented) on one capture at rest: sensitivity only",
     "promoted": false
+  },
+  "ML-C1": {
+    "version": "0.1.0",
+    "trained_at": "2026-11-30T16:09:35+00:00",
+    "seed": 42,
+    "samples": {
+      "real": 0,
+      "augmented": 0,
+      "synthetic": 400
+    },
+    "sessions": {
+      "synthetic": 400
+    },
+    "metrics": {
+      "mae_h": 0.502,
+      "baseline_mae_h": 1.99,
+      "baseline": "sum of remaining target times",
+      "coverage_80": 0.83,
+      "conformal_q_min": 7.44,
+      "rule_R2_bvan_extra_min": {
+        "stated": 65.0,
+        "learned": 54.1
+      }
+    },
+    "blocked": "synthetic fleet only: a sanity check, never promoted and never a BAKO result",
+    "beats_baseline": true,
+    "promoted": false
+  },
+  "ML-C2": {
+    "version": "0.1.0",
+    "trained_at": "2026-11-30T16:09:35+00:00",
+    "seed": 42,
+    "samples": {
+      "real": 0,
+      "augmented": 0,
+      "synthetic": 400
+    },
+    "sessions": {
+      "synthetic": 400
+    },
+    "metrics": {
+      "auc": 0.638,
+      "baseline_auc": 0.5,
+      "baseline": "base rate (constant)",
+      "rule_R3_cont_not_ok": {
+        "stated": {
+          "slow_route": 0.3,
+          "normal_route": 0.08
+        },
+        "learned": {
+          "slow_route": 0.248,
+          "normal_route": 0.073
+        },
+        "test_rows": {
+          "slow_route": 29,
+          "normal_route": 51
+        }
+      }
+    },
+    "blocked": "synthetic fleet only: a sanity check, never promoted and never a BAKO result",
+    "beats_baseline": true,
+    "promoted": false
   }
 }

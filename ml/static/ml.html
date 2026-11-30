@@ -53,6 +53,12 @@
       <tbody id="waiting"><tr><td colspan="5" class="muted">Nothing waiting.</td></tr></tbody></table>
   </section>
   <section class="wide">
+    <h2>Module C demo <span class="st warn">simulated</span></h2>
+    <div id="simulated" class="muted">No synthetic fleet evaluated yet (python -m ml.pipeline.train --module ML-C1).</div>
+    <p class="note">Synthetic fleet built from written rules. It shows that the pipeline runs and that the models
+      recover those rules. It says nothing about prediction quality at BAKO.</p>
+  </section>
+  <section class="wide">
     <h2>Findings</h2>
     <table><thead><tr><th>Time</th><th>Session</th><th>Module</th><th>Severity</th><th>Sentence</th><th>Write-back</th></tr></thead>
       <tbody id="findings"><tr><td colspan="6" class="muted">No finding yet.</td></tr></tbody></table>
@@ -109,6 +115,19 @@ async function refresh() {
       <td>${esc(f.status)}</td></tr>`, "No finding yet.");
 }
 
+async function simulated() {
+  const s = await (await fetch("/ml/api/simulated")).json();
+  if (!s.available) return;
+  const c1 = s["ML-C1"], c2 = s["ML-C2"];
+  $("simulated").innerHTML = `<table><thead><tr><th>Check (${s.n_builds} synthetic builds)</th><th class="n">Model</th>
+    <th class="n">Baseline or stated rule</th></tr></thead><tbody>
+    <tr><td>Remaining time, mean absolute error (h)</td><td class="n">${c1.mae_h}</td><td class="n">${c1.baseline_mae_h}</td></tr>
+    <tr><td>80 % interval coverage</td><td class="n">${c1.coverage_80}</td><td class="n">0.8</td></tr>
+    <tr><td>Rework risk AUC</td><td class="n">${c2.auc}</td><td class="n">0.5</td></tr>
+    <tr><td>Rule R3, NOT OK after a slow harness route</td><td class="n">${c2.rule_R3_cont_not_ok.learned.slow_route}</td>
+      <td class="n">${c2.rule_R3_cont_not_ok.stated.slow_route}</td></tr></tbody></table>`;
+}
+
 async function tag(id) {
   const body = {fix_code: $("code-" + id).value, note: $("note-" + id).value, user: "sup-01"};
   const r = await fetch(`/ml/api/interventions/${id}/fix_code`,
@@ -122,7 +141,7 @@ function live() {
   ws.onmessage = () => refresh();
   ws.onclose = () => setTimeout(live, 3000);
 }
-refresh(); live(); setInterval(refresh, 5000);
+refresh(); simulated(); live(); setInterval(refresh, 5000);
 </script>
 </body>
 </html>

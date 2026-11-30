@@ -20,6 +20,7 @@ import pandas as pd
 
 from ..config import ML_DIR
 from ..data.label_real import load_labels, match
+from ..explain.narrator import reword
 from ..explain.templates import render
 from ..features.battery import cell_points, consistency_features
 from ..features.can_windows import window_features
@@ -99,10 +100,10 @@ class Runner:
             return None
         fid = cur.lastrowid
         for lang in ("en", "fr"):
+            template = render(f, lang, self.cfg.get("display_utc_offset_h", 1))
+            text, written_by, ok = reword(f, template, lang, self.cfg)  # template unless a local LLM passes the check
             self.mldb.execute("INSERT INTO sentences (finding_id, lang, text, written_by, faithful, created_at) "
-                              "VALUES (?,?,?,?,?,?)",
-                              (fid, lang, render(f, lang, self.cfg.get("display_utc_offset_h", 1)), "template", None,
-                               _iso_now()))
+                              "VALUES (?,?,?,?,?,?)", (fid, lang, text, written_by, ok, _iso_now()))
         return fid
 
     def load(self, finding_id: int) -> Finding:

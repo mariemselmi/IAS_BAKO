@@ -164,6 +164,18 @@ def create_app(cfg: Config, start_loop: bool = True, client: BackendClient | Non
     def list_fix_codes() -> list[dict]:
         return list(fix_codes().values())
 
+    @app.get("/ml/api/simulated")
+    def simulated() -> dict:
+        """Module C on the synthetic fleet, for the page's "simulated" section. Read from the
+        evaluation file; never mixed with real sessions, never posted."""
+        path = ML_DIR / "artifacts" / "eval" / "ML-C.json"
+        if not path.exists():
+            return {"available": False, "simulated": True}
+        r = json.loads(path.read_text(encoding="utf-8"))
+        return {"available": True, "simulated": True, "label": "Simulated: synthetic fleet, not BAKO data",
+                "n_builds": r["n_builds"], "rules": r["rules"], "ML-C1": r["ML-C1"], "ML-C2": r["ML-C2"],
+                "evaluated_at": r["evaluated_at"]}
+
     @app.get("/ml/api/models")
     def models() -> dict:
         return registry.load()

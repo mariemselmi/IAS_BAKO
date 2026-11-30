@@ -76,5 +76,47 @@ def main(argv: list[str] | None = None) -> None:
             print(s["session_id"], s["chassis_id"], s["status"], heuristic(ref, s["model"], ev))
 
 
+
+# ---- learned model (ready for real builds; shown today on the synthetic fleet only) ---------------
+
+class RemainingTimeModel:
+    """XGBoost quantile regression (10 %, 50 %, 90 %) on trace-prefix features, with conformalized
+    quantile regression (Romano et al. 2019) for a calibrated 80 % interval that never crosses."""
+
+    module = "ML-C1"
+    version = "0.1.0"
+
+    def __init__(self, seed: int = 42, alpha: float = 0.2):
+        self.seed, self.alpha = seed, alpha
+        self.q_: float = 0.0
+
+    def fit(self, X: pd.DataFrame, y: pd.Series, X_cal: pd.DataFrame, y_cal: pd.Series) -> None:
+        import numpy as np
+        from xgboost import XGBRegressor
+
+        from ..features.traces import PREFIX_FEATURES
+
+        self.features = list(PREFIX_FEATURES)
+        self.reg_ = XGBRegressor(objective="reg:quantileerror",
+                                 quantile_alpha=np.array([self.alpha / 2, 0.5, 1 - self.alpha / 2]),
+                                 n_estimators=300, max_depth=4, learning_rate=0.05, random_state=self.seed, n_jobs=1)
+        self.reg_.fit(X[self.features], y)
+        lo, _, hi = self._raw(X_cal)
+        scores = np.maximum(lo - y_cal.to_numpy(), y_cal.to_numpy() - hi)
+        n = len(scores)
+        level = min(1.0, np.ceil((n + 1) * (1 - self.alpha)) / n)
+        self.q_ = float(np.quantile(scores, level, method="higher"))
+
+    def _raw(self, X: pd.DataFrame):
+        import numpy as np
+
+        p = np.sort(self.reg_.predict(X[self.features]), axis=1)  # sorted: quantiles never cross
+        return p[:, 0], p[:, 1], p[:, 2]
+
+    def predict(self, X: pd.DataFrame) -> pd.DataFrame:
+        lo, mid, hi = self._raw(X)
+        return pd.DataFrame({"lower": lo - self.q_, "median": mid, "upper": hi + self.q_}, index=X.index)
+
+
 if __name__ == "__main__":
     main()

@@ -75,7 +75,7 @@ def train_change_points(seed: int = 42, n_boot: int = 1000, out_dir: Path = ARTI
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m ml.pipeline.train", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--module", required=True, choices=["ML-A1", "ML-A2"])
+    ap.add_argument("--module", required=True, choices=["ML-A1", "ML-A2", "ML-C1", "ML-C2"])
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--allow-confounded", action="store_true",
                     help="train even though a learned class is seen over one transport (result is never promoted)")
@@ -88,9 +88,17 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print((ARTIFACTS / "eval" / "ML-A1.md").read_text(encoding="utf-8"))
         print((ARTIFACTS / "eval" / "ML-A1-sensitivity.md").read_text(encoding="utf-8"))
-    else:
+    elif args.module == "ML-A2":
         out = train_change_points(seed=args.seed)
         print((ARTIFACTS / "eval" / "ML-A2.md").read_text(encoding="utf-8"))
+    else:  # ML-C1 and ML-C2 are trained and checked together on the synthetic fleet
+        from .. import config
+        from .eval_module_c import evaluate_module_c, to_markdown, write
+
+        r = evaluate_module_c(seed=args.seed, synth_db=config.load().resolve("synth_db"))
+        write(r)
+        print(to_markdown(r))
+        out = {"entry": registry.load()[args.module]}
     print(f"registry: promoted = {out['entry']['promoted']}")
     return 0
 
