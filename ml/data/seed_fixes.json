@@ -1,0 +1,27 @@
+{
+  "_comment": "Anomaly family -> usual fixes (PROPOSAL D2). origin: 'bako' = from BAKO technicians; 'team_record' = from faults the team recorded on the car; 'placeholder' = our guess until BAKO answers Q16, shown as such. Replace placeholders only from BAKO's answer.",
+  "families": {
+    "link": ["ml_can_link_termination", "ml_can_link_intermittent", "ml_can_link_novelty", "ml_can_link_offline",
+             "ml_can_link_no_ack", "ml_can_change_point", "wiring fault"],
+    "cell": ["ml_battery_cell_outlier", "ml_battery_inconsistent", "battery fault"],
+    "process": ["missing part", "wrong part", "damage", "torque out of spec", "test failed"],
+    "other": ["other"]
+  },
+  "seed": {
+    "ml_can_link_intermittent": {"fixes": ["RESEAT_CONNECTOR", "REPLACE_CONNECTOR_PIN"], "origin": "team_record",
+                                 "note": "Dashboard CAN plug found unplugged during the Wi-Fi session (Phase 2 report)."},
+    "ml_can_link_termination": {"fixes": ["FIT_REMOVE_TERMINATOR", "RESEAT_CONNECTOR"], "origin": "team_record",
+                                "note": "Terminator sits in the dashboard; the ISS project fixed the same symptom with a 120 ohm terminator."},
+    "ml_can_link_no_ack": {"fixes": ["RESEAT_CONNECTOR"], "origin": "team_record",
+                           "note": "Listen-only test: no node acknowledged with the dashboard plug unplugged."},
+    "link": {"fixes": ["RESEAT_CONNECTOR", "RECRIMP_REPAIR_WIRE"], "origin": "placeholder"},
+    "cell": {"fixes": ["OTHER"], "origin": "placeholder", "note": "Cell faults need a BAKO technician; no usual fix known (Q16)."},
+    "torque out of spec": {"fixes": ["RETORQUE"], "origin": "placeholder"},
+    "missing part": {"fixes": ["REPLACE_PART"], "origin": "placeholder"},
+    "wrong part": {"fixes": ["REPLACE_PART"], "origin": "placeholder"},
+    "damage": {"fixes": ["REPLACE_PART"], "origin": "placeholder"},
+    "test failed": {"fixes": ["ADJUST_REALIGN", "OTHER"], "origin": "placeholder"},
+    "process": {"fixes": ["ADJUST_REALIGN"], "origin": "placeholder"},
+    "other": {"fixes": ["OTHER"], "origin": "placeholder"}
+  }
+}

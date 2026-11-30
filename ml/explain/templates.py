@@ -177,7 +177,9 @@ def facts(f: Finding, lang: str = "en", offset_h: float = 1.0) -> dict[str, str]
         d.update(operation=str(f.label), probability=num(100 * f.score, 0, lang), source=e.get("source", ""))
     if f.kind == "ml_fix_suggestion":
         d["fixes"] = w["and"].join(e.get("fixes", [])) or w["none"]
-        d["source"] = w["cases"].format(n=e["n_cases"]) if e.get("n_cases") else w["seed"]
+        label = e.get("source_label")
+        d["source"] = label[lang] if isinstance(label, dict) else (
+            w["cases"].format(n=e["n_cases"]) if e.get("n_cases") else w["seed"])
     return d
 
 

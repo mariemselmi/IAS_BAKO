@@ -1,0 +1,13 @@
+{
+  "_comment": "Controlled list of fix codes (PROPOSAL D1). A supervisor tags each closed intervention with one code on the /ml page; the tag is stored in var/ml.db only. OTHER needs a note.",
+  "codes": [
+    {"code": "RESEAT_CONNECTOR", "en": "reseat connector", "fr": "rebrancher le connecteur"},
+    {"code": "REPLACE_CONNECTOR_PIN", "en": "replace connector or pin", "fr": "remplacer le connecteur ou la broche"},
+    {"code": "FIT_REMOVE_TERMINATOR", "en": "fit or remove terminator", "fr": "poser ou retirer la terminaison"},
+    {"code": "RECRIMP_REPAIR_WIRE", "en": "re-crimp or repair wire", "fr": "resertir ou réparer le fil"},
+    {"code": "RETORQUE", "en": "re-torque", "fr": "resserrer au couple"},
+    {"code": "REPLACE_PART", "en": "replace part", "fr": "remplacer la pièce"},
+    {"code": "ADJUST_REALIGN", "en": "adjust or re-align", "fr": "régler ou réaligner"},
+    {"code": "OTHER", "en": "other (see note)", "fr": "autre (voir la note)", "needs_note": true}
+  ]
+}

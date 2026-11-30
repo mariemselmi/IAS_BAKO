@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS fix_tags (
     intervention_id INTEGER PRIMARY KEY,
     anomaly_id      INTEGER,
     fix_code        TEXT NOT NULL,
+    note            TEXT,
     tagged_by       TEXT,
     tagged_at       TEXT NOT NULL
 );
@@ -114,8 +115,10 @@ CREATE TABLE IF NOT EXISTS cases (
     anomaly_id   INTEGER,
     features     TEXT NOT NULL,            -- JSON
     fix_code     TEXT NOT NULL,
+    recheck_ok   INTEGER,                  -- 1 when the re-check after the fix was OK
     data_source  TEXT NOT NULL CHECK (data_source IN ('real','augmented','synthetic')),
-    created_at   TEXT NOT NULL
+    created_at   TEXT NOT NULL,
+    UNIQUE (family, anomaly_id, data_source)
 );
 CREATE INDEX IF NOT EXISTS ix_cases_family ON cases (family);
 """
