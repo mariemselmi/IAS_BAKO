@@ -1,0 +1,17 @@
+% TO-BE process: six steps, each tagged with the AS-IS bottleneck it answers (replaces the step list and Table II).
+\begin{tikzpicture}[
+  font=\scriptsize, node distance=1.6mm,
+  step/.style={draw=black!55, rounded corners=2pt, fill=#1, minimum height=13.5mm, text width=22.5mm, align=left, inner sep=2pt},
+  step/.default=black!4,
+  tag/.style={font=\scriptsize\bfseries, text=red!70!black},
+  arr/.style={-{Stealth[length=1.6mm]}, black!60}]
+\node[step] (s1) {\textbf{1 Open session}\\manager scans the chassis, picks model and gateway\\[1pt]\textcolor{red!70!black}{\textbf{B1}}};
+\node[step, right=of s1] (s2) {\textbf{2 Start, finish, confirm}\\each route operation, OK or not OK, with its value\\[1pt]\textcolor{red!70!black}{\textbf{B2, B5}}};
+\node[step, right=of s2] (s3) {\textbf{3 Fault, fix, re-check}\\anomaly, intervention, re-check events\\[1pt]\textcolor{red!70!black}{\textbf{B4}}};
+\node[step=green!8, below=4mm of s3] (s4) {\textbf{4 P3-BMS-CONNECT}\\CAN frames and sensors stored on the session; gaps flagged\\[1pt]\textcolor{red!70!black}{\textbf{B3}}};
+\node[step=green!8, left=of s4] (s5) {\textbf{5 Test station}\\14 checks in 10\,s, every value saved\\[1pt]\textcolor{red!70!black}{\textbf{B3}}};
+\node[step, left=of s5] (s6) {\textbf{6 Completion}\\manager declares it; PDF build record and XES\\[1pt]\textcolor{red!70!black}{\textbf{B1}}};
+\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4);
+\draw[arr] (s4) -- (s5); \draw[arr] (s5) -- (s6);
+\node[font=\scriptsize\itshape, text=green!40!black, anchor=south east] at (s4.north east) {CAN available};
+\end{tikzpicture}

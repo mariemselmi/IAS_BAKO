@@ -1,0 +1,225 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{positioning,arrows.meta}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\op}[1]{\texttt{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\input{figures/plotdata/values.tex}
+
+\begin{document}
+
+\title{From Unrecorded to Provable Quality: A Hybrid Digital Build Record for Low-Volume Electric Vehicle Assembly at BAKO Motors}
+
+\author{\IEEEauthorblockN{Mohamed Hedi Ben Jemaa, Ibrahim Fourati, Mariem Selmi, Salmen Kotti\\(Team Sanfour Ghadhben)}
+\IEEEauthorblockA{IAS Challenge, TSYP14 Technical Challenge, IEEE IAS Tunisia Section Chapter\\
+Industrial partner: BAKO Motors, Ben Arous, Tunisia}}
+
+\maketitle
+
+\begin{abstract}
+BAKO Motors, a Tunisian maker of solar-assisted electric vehicles, cannot currently prove how each vehicle was built: production events, manual checks and CAN data are not joined to the chassis. This report presents the development and validation of the hybrid digital build record selected in Phase 1. Operators record each operation, fault and fix from a phone before the vehicle is powered, and a gateway on a custom PCB built by the team adds the battery's CAN messages once the bus is alive. A backend joins both into one event log per chassis, flags data gaps, raises alerts, computes indicators and produces a PDF build record and an IEEE 1849 XES export. Tested on a real vehicle and on recorded data, the system decoded every battery message with no unknown identifier, reached about 100\,\% CAN capture over USB and 92.1\,\% over Wi-Fi, recorded a full 17-operation build session, and flagged every injected fault and gap. A machine learning layer built on top, read-only on the record, adds partial link-loss detection, cell checks and fix suggestions; each model must beat a rule baseline before it can raise an anomaly, and none is promoted yet.
+\end{abstract}
+
+\begin{IEEEkeywords}
+digital build record, CAN bus, event log, process mining, electric vehicle assembly, conformity of production, anomaly detection
+\end{IEEEkeywords}
+
+\section{Introduction and Industrial Problem}
+BAKO Motors assembles solar-assisted electric utility vehicles in Ben Arous, Tunisia~\cite{bako}. After ECE homologation~\cite{homolog}, it is preparing to scale to about 300 vehicles per year, and every series vehicle must then be shown to match the approved type: conformity of production~\cite{unece}. Today the build history of a vehicle is spread across operators' memory, a few paper notes and CAN logs that are not linked to any chassis. The problem was stated in Phase 1 as follows:
+\begin{quote}\itshape
+BAKO cannot currently prove, measure or compare how each vehicle was built. Production events, manual checks and CAN data are not joined to chassis identity, so the cost of quality is unmeasurable.
+\end{quote}
+The evidence is of two kinds. Most assembly work happens before the vehicle can be powered and can only be recorded by people; once the battery is connected, the vehicle talks on its CAN bus. Phase 1 therefore selected a hybrid digital build record, one chronological record per chassis filled by operator events before power-up and by a CAN gateway after it: \emph{CAN-centred, not CAN-only}. This report contributes the TO-BE process as an event log ready for process mining~\cite{aalst}, a gateway on a PCB built by the team, a software stack producing a PDF build record and an IEEE 1849 XES export~\cite{xes}, a validation against the Phase 1 targets, and a machine learning layer evaluated against rule baselines.
+
+\section{AS-IS Process}
+The AS-IS process (Fig.~\ref{fig:asis}) was mapped during a site visit and from BAKO's documents. A vehicle passes through seven phases and three states that decide what evidence can exist: State A, bare chassis; State B, rolling and wired; State C, after a safe power-up, when the battery talks on the CAN bus~\cite{iso11898,j1939}. The last row of Fig.~\ref{fig:asis} gives five bottlenecks: the history lives in memory (\textbf{B1}), phases 0 to 3 leave no machine-readable evidence (\textbf{B2}), CAN data is not linked to a chassis or phase (\textbf{B3}), rework is fixed and forgotten (\textbf{B4}), and no time data exists (\textbf{B5}). The Phase 1 baseline is about 300 vehicles per year (about 1.2 per working day), 10 to 20 minutes per unlogged connector rework, an estimated one to two hours to rebuild one vehicle's history, and no consolidated record.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_asis_swimlane.pdf}
+\caption{AS-IS swimlane map of a BAKO vehicle build, from site observation and BAKO documentation. Red markers show where information is lost; they give bottlenecks B1 to B5.}
+\label{fig:asis}
+\end{figure*}
+
+Work on the car in Phase 2 added three facts. No electrical documentation was available, so CAN messages were decoded from captures, as the earlier ISS project also had to do~\cite{iss}. The CAN bus links only the battery and the dashboard; the motor controller, lights and switches use plain wires. The battery's own state of charge can drift from the dashboard value. Even after power-up most of the vehicle is invisible on CAN, which confirms B2 and B3.
+
+\section{Methodology and Selected Approach}
+The work follows the challenge method; problem, mapping, research, exploration and comparison were done in Phase 1. Process mining recovers the real process from an event log of case, activity, timestamp and resource~\cite{aalst}, and has been applied in manufacturing~\cite{stefanovic} and aircraft assembly~\cite{valencia}. Hence the design rule: the build record is an event log whose case is the chassis. Tracking follows IEC 62264~\cite{iec62264}, indicators ISO 22400-2~\cite{iso22400}, export IEEE 1849~\cite{xes}. The patents reviewed cover tracking against a vehicle number~\cite{pchrysler,pford,pbmw} or bus logging~\cite{pbus}; none attaches bus evidence to the production phase that produced it.
+
+Four approaches were scored (Table~\ref{tab:compare}): (A) a digital traveller, (B) CAN logging only, (C) the hybrid record, (D) a commercial MES. C stays first while cost and implementation ease together weigh less than 45.5\,\% (25\,\% in the baseline), and D never overtakes it. Phase 2 was then run as short build and test cycles on the real vehicle; each design decision below is backed by a capture or a measurement.
+
+\begin{table}[t]
+\centering
+\caption{Weighted comparison of the four approaches (scores 1 to 5)}
+\label{tab:compare}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Criterion & Weight & A & B & C & D\\
+\midrule
+Process coverage & 20\,\% & 5 & 2 & 5 & 5\\
+Automatic evidence & 15\,\% & 1 & 5 & 5 & 4\\
+Traceability & 20\,\% & 4 & 3 & 5 & 5\\
+Cost (CAPEX, licences) & 15\,\% & 5 & 4 & 3 & 1\\
+Implementation ease & 10\,\% & 5 & 5 & 3 & 2\\
+Analytics & 15\,\% & 3 & 3 & 5 & 4\\
+Scalability & 5\,\% & 2 & 4 & 5 & 5\\
+\midrule
+\textbf{Weighted score} & & 3.75 & 3.50 & \textbf{4.50} & 3.80\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{TO-BE Design}
+The assembly work does not change; each step now leaves a record joined to the chassis when it happens (Fig.~\ref{fig:tobe}). Each step answers one of the bottlenecks B1 to B5.
+
+\begin{figure}[t]
+\centering
+\input{figures/fig_tobe_flow.tex}
+\caption{TO-BE process. Red tags: the AS-IS bottleneck each step answers. Green: steps that need the CAN bus (after \op{P3-BMS-CONNECT}).}
+\label{fig:tobe}
+\end{figure}
+
+\subsection{Architecture and event model}
+The system has four layers (Fig.~\ref{fig:arch}). The gateway sends CAN frames and board sensors over Wi-Fi to a FastAPI and SQLite backend on a laptop on the plant network, which serves the line app (phone), the production dashboard and the connectivity test station. Every event has a case (chassis), activity, timestamp, resource, phase and user, the structure process mining expects~\cite{aalst}. The backend timestamps each line on arrival, so the gateway needs no clock. A gateway is \emph{bound} to a session for a time interval, and each frame is stored against the session it is bound to; raw frames are kept next to decoded values. The user is recorded for traceability only: indicators are computed by station or phase, never by person~\cite{loi2004}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_tobe_architecture.pdf}
+\caption{TO-BE system architecture. Green: the gateway PCB built by the team. Blue: the backend and the user pages. Yellow: the outputs.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{The gateway PCB}
+The gateway is a two-layer PCB designed in KiCad and assembled by the team~\cite{iss}: an ESP32, an MCP2515 CAN controller with a TJA1051T transceiver (up to three CAN buses), three DS18B20 probe inputs, two ACS712 current inputs, dividers for the 12\,V ($\times$4.77) and 72\,V and solar lines ($\times$40.2), a handbrake input and an expansion connector, powered from the vehicle's 12\,V with reverse-polarity protection, fuses and Zener clamps. Components cost about 240\,TND. The firmware streams every CAN frame and the sensors every 2\,s over TCP, and checks a few alert rules locally.
+
+\subsection{Design decisions backed by evidence}
+Table~\ref{tab:decisions} lists the decisions that came from the car rather than from the plan. The second departs from Phase 1, which planned a listen-only gateway: with only the battery and dashboard on the bus, the gateway has to acknowledge frames, but it never sends a message of its own.
+
+\begin{table}[t]
+\centering
+\caption{Design decisions and the evidence behind them}
+\label{tab:decisions}
+\footnotesize
+\begin{tabular}{@{}L{2.0cm}L{5.8cm}@{}}
+\toprule
+Decision & Evidence\\
+\midrule
+CAN at 250\,kbit/s & live capture on the car; later confirmed by the battery protocol\\
+Gateway acknowledges frames & in listen-only mode the battery repeated one frame without end and the other messages never came; in normal mode every message type arrived at its nominal rate\\
+Fixed CAN driver & the stock library crashed the ESP32 when a frame's length field read above 8; a bound check removed the crash\\
+Check CAN termination & 92.1\,\% capture over Wi-Fi; the ISS project went from 95\,\% to over 99\,\% with a 120\,$\Omega$ terminator~\cite{iss}\\
+Two charge figures & the battery's figure can drift; a voltage-based estimate~\cite{iss} is shown next to it\\
+Gaps only after power-up & before \op{P3-BMS-CONNECT} silence is normal\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Proof of Concept}
+The proof of concept covers the whole chain of Fig.~\ref{fig:arch}; all code and tests are in one repository~\cite{repo}. The gateway was fitted to a BAKO vehicle with two firmware versions: one printing frames over USB, and the full gateway joining Wi-Fi (a phone hotspot was enough). The battery messages follow SAE J1939 with 29-bit identifiers~\cite{j1939}; their layout was decoded from captures and checked against the battery protocol obtained later (pack voltage, current, state of charge, flags, fault level and code, 19 cell voltages, four temperatures, charge request).
+
+The backend runs three kinds of rules: \textbf{gap detection} (a battery message silent for more than three periods, at least 2\,s and only after \op{P3-BMS-CONNECT}; a gateway silent for 10\,s; an operation not confirmed within 15 minutes), \textbf{alerts} (battery fault or silent, DC-DC outside 11 to 14.5\,V, temperatures above 70 and 85\,\textdegree C, with escalation) and \textbf{indicators} (eleven KPIs, among them CAN capture rate, lead time, rework ratio, first-pass rate and mean time to fix~\cite{iso22400}). A record is complete only if every operation is confirmed, no fault is open and at least 95\,\% of expected CAN frames arrived. The test station follows operator-screen practice (grey screen, colour only for results) and runs 14 checks on the battery and its link in 10\,s. A simulator replays the real capture over TCP in place of the gateway and injects faults, so the same backend code is tested without the car.
+
+\section{Validation}
+Results come from the recorded battery capture, the real vehicle, and full builds with the simulator. Fig.~\ref{fig:capture} and Table~\ref{tab:valid} give them against the Phase 1 steps and targets.
+
+\begin{figure}[t]
+\centering
+\input{figures/fig_capture.tex}
+\caption{CAN capture per run against the Phase 1 target (all measured). The simulator run ended with the gateway stopped, so the record was correctly held incomplete.}
+\label{fig:capture}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Validation steps (V1 to V5) and Phase 1 targets}
+\label{tab:valid}
+\footnotesize
+\begin{tabular}{@{}L{2.3cm}L{4.25cm}L{0.95cm}@{}}
+\toprule
+Step or target & Result (measured) & State\\
+\midrule
+V1 Log replay & \num{3197} frames to \num{21557} events, no unknown ID; decoder 8/8, backend 19/19 tests & done\\
+V2 Bench test & bus speed confirmed; gateway loss detected; no buffering yet & partial\\
+V3 One chassis & Wi-Fi session from a phone, 17 of 17 operations, one fault, one alert & partial\\
+V4 Cross-check & sensor inputs against a multimeter & pending\\
+V5 Multi-chassis & several vehicles and gateways & pending\\
+\midrule
+Gaps flagged, 100\,\% & 100\,\% of injected gaps and silences & met\\
+Traceability, 95--100\,\% & 17 of 17 operations confirmed & met\\
+Lead time, rework & computed from the events, by station and phase & met\\
+Gateway cost, 150--250\,TND & about 240\,TND & met\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{On the vehicle (V2, V3).} A 74\,s USB capture gave \num{1852} frames at 25.0 frames per second, every message type at its nominal rate, no receive error; the battery read 60.7\,V, cells \num{3192} to \num{3202}\,mV, 24 to 25\,\textdegree C, and a fault of level 2, code 27, not in its documentation. In listen-only mode the battery repeated one frame and the cell and temperature messages never arrived. Over Wi-Fi, a session opened from a phone confirmed all 17 route operations with one fault and one acknowledged alert, every event reaching the backend; capture was 92.1\,\% (\num{2679} of \num{2907} expected frames), below the 95\,\% target. The first sensor readings were invalid (no common ground, wrong divider ratios); the ratios were corrected and V4 is next.
+
+\textbf{Full build with fault injection (simulator).} One operation was confirmed not OK, then fixed and re-checked. Four injected faults (battery fault, silent battery, motor at 88\,\textdegree C, DC-DC at 10.4\,V) each raised a critical alert; stopping the gateway flagged a gap about 10\,s later. The backend produced a three-page PDF and an XES log of one trace and 52 events, marked incomplete because capture fell to 76\,\%. The test station passed its 14 checks on the recorded capture and detected a repeat storm and a mid-test loss.
+
+\section{Machine Learning Layer}
+The rules above catch what is already known. A machine learning layer (Fig.~\ref{fig:mlarch}) targets what they cannot see: a link that runs but loses frames, a cell drifting below any limit, and the fix that worked last time. It runs as its own service, reads the record read-only and writes back only through the backend's event API, so no line of the team's code changed. Every model has a rule baseline and replaces it only if a bootstrap 95\,\% interval of its improvement lies above zero, with sessions never split between training and test. Every row is labelled real, augmented or synthetic, and a learned class seen over one transport only is refused as confounded.
+
+\begin{figure}[t]
+\centering
+\input{figures/fig_ml_arch.tex}
+\caption{ML layer on top of the build record: read-only on the team database, one write path, rules until a model beats them.}
+\label{fig:mlarch}
+\end{figure}
+
+\textbf{Data.} Real data is one recorded battery capture (\aOneWin{} windows of 10\,s, \bOneSnap{} snapshots of 19 cells); the car's Wi-Fi capture and the supervised recording session are not available yet (R4, Q13). Faults are therefore injected into copies of the real capture (frame drops, silences, repeat storms, cell drifts) and labelled \emph{augmented}; these results measure sensitivity, not field performance.
+
+\textbf{Results} (Fig.~\ref{fig:mlres}, Table~\ref{tab:ml}). For the link state (ML-A1), XGBoost and the rule classifier both score \aOneF{} macro F1 on the real windows, which contain only healthy links, so the rule ships; on \aOneSensSess{} augmented sessions the model leads slightly (\aOneSensF{} vs \aOneSensRuleF), but every class was seen over USB only, so it cannot be promoted. For partial loss (ML-A2), a CUSUM on capture rate caught a sustained drop to 92\,\% within 30\,s in all \aTwoN{} augmented sessions (median \aTwoMed\,s, maximum \aTwoMax\,s), against \aTwoTeam{} for the team's gap rule run through the backend, with \aTwoFA{} false alarms in \aTwoHours\,h of healthy data; it is shown as an advisory. For cells (ML-B1), at about 1\,\% false positives the robust z-score detects injected drifts from \bOneZ\,mV and the Isolation Forest from \bOneForest\,mV, so the z-score ships. The consistency check (ML-B2) gave \bTwoFlags{} false flags on the reference capture; its \bTwoBands{} bands stay provisional until BAKO gives tolerances (Q15), so it never raises an anomaly.
+
+\begin{figure}[t]
+\centering
+\input{figures/fig_ml_results.tex}
+\caption{ML results on augmented data. Top: capture rate per 10\,s window, real capture and a copy with 8\,\% frame loss from \exDropAt\,s; the CUSUM alarms \exAlarmDelay\,s later, the team's gap rule does not fire. Bottom: share of \bOneCases{} injected cell drifts detected, at about 1\,\% false positives on \bOnePts{} real cell points.}
+\label{fig:mlres}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{ML modules: measured result and what ships}
+\label{tab:ml}
+\footnotesize
+\begin{tabular}{@{}L{1.8cm}L{4.3cm}L{1.6cm}@{}}
+\toprule
+Module & Result (data) & Ships\\
+\midrule
+ML-A1 link state & F1 \aOneF{} vs rule \aOneRuleF{} (real, healthy only) & rule\\
+ML-A2 change points & \aTwoRate{} vs \aTwoTeam{} detected in 30\,s (augmented) & advisory\\
+ML-B1 cell outliers & \bOneZ{} vs \bOneForest\,mV smallest drift (augmented) & z-score rule\\
+ML-B2 consistency & \bTwoFlags{} false flags (real reference) & advisory\\
+ML-C1, C2 & MAE \cMAE\,h vs \cMAEbase\,h; AUC \cAUC{} (\cBuilds{} synthetic builds) & simulated only\\
+ML-D fixes & \dCases{} real coded cases; seed table (\dPlaceholders{} entries wait for Q16) & seed table\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Remaining time and rework risk (ML-C1, C2) run on a labelled synthetic fleet: they recover the generator's written rules (for example a rework rate of \cRthreeL{} learned for \cRthreeS{} stated), which shows the pipeline works, not prediction quality at BAKO. Fix suggestions (ML-D) come from a seed table until a fault family has 10 real coded cases. Each finding carries a sentence in English and French from templates (\sTemplate{} of \sSentences); a sentence says what the model saw, never a physical cause. Write-back is off by default; in an end-to-end test with the backend and the simulator, one injected link fault produced exactly one ML anomaly.
+
+\section{Impact Assessment}
+The impact is preliminary: measured values come from Section~VI, the others are estimates from the Phase 1 baseline, to be measured in the Phase 3 pilot.
+\textbf{Technical.} Each vehicle has one record of what was done, when, where and on which chassis, joined to its CAN evidence. Every injected gap was flagged and the battery and its link are checked in 10\,s (measured). Rework, first-pass rate and time to fix become visible by station and phase.
+\textbf{Economic.} Rebuilding one vehicle's history, estimated at one to two hours, becomes an export of seconds: an upper bound of 300 to 600 hours per year at 300 vehicles (estimate). The gateway costs about 240\,TND and can be re-bound to the next vehicle; the software has no licence fees. The main value is conformity of production: proof per vehicle lowers the risk of a failed audit~\cite{unece}.
+\textbf{Environmental.} Records are paperless, faults fixed at the source should reduce repeated work and scrap (expected), and the gateway draws under 6\,W~\cite{iss}.
+
+\section{Limitations and Next Steps}
+CAN capture over Wi-Fi is 92.1\,\%, below target; the bus terminator sits in the dashboard, whose CAN plug was found unplugged~\cite{iss}. The gateway does not buffer during a network loss, sensor inputs are not yet cross-checked, lights and switches are not on CAN, fault code 27 is unknown, the route is a draft, users pick their identity without a login, and one vehicle has been tested. No ML model is promoted yet, because no real degraded session exists. Next steps for the Phase 3 MVP: fit the terminator and target over 99\,\% capture; add gateway buffering; cross-check every sensor (V4); read the light and switch wires on the expansion inputs; record the supervised session on the car (Q13) so ML-A1 and ML-A2 can be judged on real faults; and run a pilot on one chassis (V3), then several (V5), measuring times and rework against the baseline. This moves BAKO from quality that is good but unrecorded to quality that is provable.
+
+\input{references}
+
+\end{document}

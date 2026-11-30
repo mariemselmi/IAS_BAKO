@@ -1,0 +1,17 @@
+% ML layer on top of the build record (ARCHITECTURE.md): read-only on the team DB, one write path.
+\begin{tikzpicture}[
+  font=\scriptsize, node distance=2.2mm,
+  box/.style={draw=black!55, rounded corners=2pt, fill=#1, align=center, inner sep=2.5pt, minimum height=7mm},
+  box/.default=blue!6,
+  arr/.style={-{Stealth[length=1.6mm]}, black!60}]
+\node[box=black!6, text width=26mm] (db) {Team database\\\texttt{bako.db} (read-only)};
+\node[box, right=4mm of db, text width=40mm] (run) {\textbf{Runner}, every 5\,s: new frames and events, 10\,s windows sliding 2\,s};
+\node[box, below=of run, text width=40mm] (det) {\textbf{Detectors}: rule baseline first; a model only if promoted\\A link state, change points $\cdot$ B cells, consistency $\cdot$ C remaining time $\cdot$ D fixes};
+\node[box, below=of det, text width=40mm] (exp) {\textbf{Explanation}: SHAP top features, sentence in English and French};
+\node[box=orange!10, below=of exp, text width=40mm] (pub) {\textbf{Publisher}: real data only, sustained, deduplicated, cooldown, false-positive budget; off by default};
+\node[box=black!6, left=4mm of pub, text width=26mm] (api) {Team backend\\\texttt{POST /api/events}};
+\node[box=green!8, left=4mm of exp, text width=26mm] (page) {\texttt{/ml} page: advisories, fix codes};
+\node[box=black!3, left=4mm of det, text width=26mm, dashed] (reg) {Registry: promoted only if the improvement interval is above 0};
+\draw[arr] (db) -- (run); \draw[arr] (run) -- (det); \draw[arr] (det) -- (exp); \draw[arr] (exp) -- (pub);
+\draw[arr] (pub) -- node[above, font=\tiny]{anomaly} (api); \draw[arr] (exp) -- (page); \draw[arr, dashed] (reg) -- (det);
+\end{tikzpicture}

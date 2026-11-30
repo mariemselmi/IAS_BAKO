@@ -1,0 +1,14 @@
+% CAN capture per run against the Phase 1 target (values from PROJECT_CONTEXT.md / Section VI; all measured).
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, scale only axis, width=0.47\columnwidth, height=2.2cm, xmin=60, xmax=116,
+  xlabel={CAN capture (\%)}, xlabel style={font=\scriptsize}, tick label style={font=\scriptsize},
+  symbolic y coords={sim,wifi,usb}, ytick=data,
+  yticklabels={{Simulator, end of full build}, {Car, Wi-Fi session (V3)}, {Car, USB capture}},
+  bar width=7pt, enlarge y limits=0.3, nodes near coords, nodes near coords style={font=\scriptsize},
+  point meta=explicit symbolic, axis lines*=left, xmajorgrids, grid style={black!12}]
+\addplot[fill=black!35, draw=none] coordinates {(76,sim)[76 \%] (92.1,wifi)[92.1 \%] (100,usb)[about 100 \%]};
+\draw[red!70!black, dashed, thick] ({axis cs:95,usb} |- {rel axis cs:0,0}) -- ({axis cs:95,usb} |- {rel axis cs:0,1})
+  node[above, font=\scriptsize, text=red!70!black] {target 95\,\%};
+\end{axis}
+\end{tikzpicture}

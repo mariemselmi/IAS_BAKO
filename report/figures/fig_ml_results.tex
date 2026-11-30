@@ -1,0 +1,28 @@
+% ML results on augmented data (plotdata/ from make_ml_data.py). Top: one session, 8 % frame loss from
+% \exDropAt s. Bottom: share of injected cell drifts detected at about 1 % false positives.
+\begin{tikzpicture}
+\begin{axis}[
+  name=top, width=\columnwidth, height=3.4cm, xmin=10, xmax=128, ymin=84, ymax=104,
+  ylabel={capture (\%)}, xlabel={window end (s)}, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+  legend style={font=\tiny, at={(0.5,1.0)}, anchor=south, draw=none},
+  legend columns=2, axis lines*=left, ymajorgrids, grid style={black!12}]
+\addplot[black!45, thick] table[x=t, y=real] {figures/plotdata/capture_series.dat};
+\addlegendentry{real capture}
+\addplot[blue!70!black, thick] table[x=t, y=drop] {figures/plotdata/capture_series.dat};
+\addlegendentry{8\,\% loss (augmented)}
+\draw[black!60, densely dotted] (axis cs:\exDropAt,84) -- (axis cs:\exDropAt,104) node[pos=0.08, left, font=\tiny] {loss starts};
+\draw[red!70!black, thick] (axis cs:\exAlarmT,84) -- (axis cs:\exAlarmT,104) node[pos=0.08, right, font=\tiny, text=red!70!black] {CUSUM alarm};
+\node[anchor=south east, font=\tiny, align=right] at (rel axis cs:0.99,0.02) {team gap rule: \exTeamAlarms{} gaps};
+\end{axis}
+\begin{axis}[
+  at={(top.below south west)}, anchor=north west, yshift=-7mm, width=\columnwidth, height=3.2cm,
+  xmin=3, xmax=52, ymin=0, ymax=105, xtick={5,10,15,20,30,40,50},
+  ylabel={detected (\%)}, xlabel={injected cell drift (mV, augmented)}, label style={font=\scriptsize},
+  tick label style={font=\scriptsize}, legend style={font=\tiny, at={(0.98,0.04)}, anchor=south east, draw=none},
+  axis lines*=left, ymajorgrids, grid style={black!12}]
+\addplot[black!70, thick, mark=*, mark size=1.2pt] table[x=mv, y=z] {figures/plotdata/drift_detection.dat};
+\addlegendentry{robust z-score (rule)}
+\addplot[orange!80!black, thick, mark=square*, mark size=1.2pt] table[x=mv, y=forest] {figures/plotdata/drift_detection.dat};
+\addlegendentry{Isolation Forest}
+\end{axis}
+\end{tikzpicture}
