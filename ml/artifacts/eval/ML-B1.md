@@ -1,6 +1,6 @@
 # Evaluation: ML-B1 cell outliers (sensitivity)
 
-Evaluated 2026-11-30T15:42:30+00:00. Real: 51 snapshots, 969 cell points (1 session). Augmented drift cases: 98.
+Evaluated 2026-11-30T16:15:29+00:00. Real: 51 snapshots, 969 cell points (1 session). Augmented drift cases: 98.
 
 Operating point: z threshold 3.0, forest cut 0.7004. False positives on untouched real points: forest 0.93%, z 0.10% (z > 3 alone: 0.10%).
 

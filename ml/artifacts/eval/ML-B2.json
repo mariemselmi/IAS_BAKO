@@ -1,0 +1,20 @@
+{
+  "module": "ML-B2",
+  "evaluated_at": "2026-11-30T16:15:37+00:00",
+  "reference_sessions": 1,
+  "false_flags": 0,
+  "sessions": [
+    {
+      "session": "iss-capture",
+      "in_band": 6,
+      "of": 6,
+      "out_of_band": [],
+      "severity": "info"
+    }
+  ],
+  "bands": {
+    "total": 6,
+    "bako": 0,
+    "provisional": 6
+  }
+}

@@ -1,6 +1,6 @@
 # Module C on the synthetic fleet (simulated)
 
-Evaluated 2026-11-30T16:09:35+00:00. 400 synthetic builds: 240 train, 80 calibration, 80 test. **Simulated data: no figure here is a BAKO result.**
+Evaluated 2026-11-30T16:15:37+00:00. 400 synthetic builds: 240 train, 80 calibration, 80 test. **Simulated data: no figure here is a BAKO result.**
 
 | Check | Model | Baseline / stated rule |
 | --- | --- | --- |

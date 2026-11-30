@@ -1,0 +1,19 @@
+{
+  "module": "Sentences",
+  "evaluated_at": "2026-11-30T16:15:37+00:00",
+  "findings": 131,
+  "kinds": [
+    "ml_battery_cell_outlier",
+    "ml_can_change_point",
+    "ml_can_link_intermittent",
+    "ml_can_link_no_ack",
+    "ml_can_link_offline",
+    "ml_can_link_termination"
+  ],
+  "llm_provider": "none",
+  "sentences": 262,
+  "template": 262,
+  "llm": 0,
+  "llm_faithful": 0,
+  "llm_rejected": 0
+}

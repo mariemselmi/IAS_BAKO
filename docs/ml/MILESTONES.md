@@ -17,7 +17,7 @@ Deadline: final submission 12 Dec 2026. Spec: `PROPOSAL.md` (what) and `ARCHITEC
 | M6 | Module D fix suggestions and the ML-C1 heuristic | 6 to 7 Dec | done |
 | M7 | Service: runner, publisher, `/ml` page, end to end | 7 to 8 Dec | done |
 | M8 | Stretch: synthetic fleet, Module C demo, local LLM rewording | 8 to 9 Dec | done |
-| M9 | Validation numbers and report material | 10 to 11 Dec | todo |
+| M9 | Validation numbers and report material | 10 to 11 Dec | done |
 
 Requests to the team (R1 to R4) and questions to BAKO (Q13 to Q17) are in `PROPOSAL.md`.
 No milestone waits on them: each says what to do while they are open.

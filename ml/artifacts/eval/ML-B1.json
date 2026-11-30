@@ -1,6 +1,6 @@
 {
   "module": "ML-B1",
-  "evaluated_at": "2026-11-30T15:42:30+00:00",
+  "evaluated_at": "2026-11-30T16:15:29+00:00",
   "metric": "smallest drift detected in >= 90% of cases, at <= 1% false positives on untouched real points",
   "operating_point": {
     "z_threshold": 3.0,

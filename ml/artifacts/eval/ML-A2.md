@@ -1,6 +1,6 @@
 # Evaluation: ML-A2 change points
 
-Evaluated 2026-11-30T15:38:09+00:00. Sessions {'real': 1, 'augmented': 40}, windows {'real': 59, 'augmented': 2360}, transport {'usb': 2419}.
+Evaluated 2026-11-30T16:15:24+00:00. Sessions {'real': 1, 'augmented': 40}, windows {'real': 59, 'augmented': 2360}, transport {'usb': 2419}.
 
 | | Value | 95 % interval |
 | --- | --- | --- |

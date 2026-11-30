@@ -1,6 +1,6 @@
 # Evaluation: ML-A1-sensitivity
 
-Evaluated 2026-11-30T15:37:37+00:00. Leave one session out, 31 folds. Test sources: all.
+Evaluated 2026-11-30T16:14:56+00:00. Leave one session out, 31 folds. Test sources: all.
 
 Test data: sessions {'augmented': 30, 'real': 1}, windows {'augmented': 1676, 'real': 59}, transport {'usb': 1735}. Classes present in the test set: ['ok', 'termination', 'intermittent'].
 

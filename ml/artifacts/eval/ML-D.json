@@ -1,0 +1,17 @@
+{
+  "module": "ML-D",
+  "evaluated_at": "2026-11-30T16:15:37+00:00",
+  "real_cases": {
+    "link": 0,
+    "cell": 0,
+    "process": 0,
+    "other": 0
+  },
+  "retrieval_threshold": 10,
+  "families_with_retrieval": 0,
+  "seed_entries": {
+    "bako": 0,
+    "team_record": 3,
+    "placeholder": 9
+  }
+}
