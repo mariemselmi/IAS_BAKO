@@ -27,6 +27,11 @@ MODEL_CLASSES = ("ok", "termination", "intermittent")  # where a model may repla
 LINK_CLASSES = RULE_CLASSES + MODEL_CLASSES
 
 
+def link_extra(row) -> dict:
+    """The window values every link finding carries, so its sentence can quote them."""
+    return {k: float(row[k]) for k in ("capture_rate", "longest_silence_s", "repeat_ratio", "rate_cells")}
+
+
 def _ctx(context: dict, row: pd.Series | dict, key: str, default=None):
     v = context.get(key)
     if v is None:
@@ -103,8 +108,7 @@ class LinkRuleClassifier:
                 decided_by="rule", model_version=self.version,
                 data_source=_ctx(context, row, "data_source", "real"),
                 transport=_ctx(context, row, "transport", "none"),
-                extra={"rule": self.explain_rule(row, cls), "capture_rate": float(row["capture_rate"]),
-                       "longest_silence_s": float(row["longest_silence_s"])}))
+                extra={"rule": self.explain_rule(row, cls), **link_extra(row)}))
         return out
 
     def explain(self, X: pd.DataFrame, findings: list[Finding]) -> list[Finding]:
@@ -171,7 +175,8 @@ class RobustZCellRule:
                 decided_by="rule", model_version=self.version,
                 data_source=_ctx(context, row, "data_source", "real"),
                 transport=_ctx(context, row, "transport", "none"),
-                extra={"dev_mv": float(row["dev_mv"]), "consecutive": run, "threshold": self.threshold}))
+                extra={"dev_mv": float(row["dev_mv"]), "robust_z": float(row["robust_z"]), "consecutive": run,
+                       "threshold": self.threshold}))
         return out
 
     def explain(self, X: pd.DataFrame, findings: list[Finding]) -> list[Finding]:

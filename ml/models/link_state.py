@@ -22,7 +22,7 @@ from xgboost import XGBClassifier
 
 from ..features.can_windows import window_features
 from .base import Finding
-from .rules import MODEL_CLASSES, RULE_CLASSES, LinkRuleClassifier, _ctx
+from .rules import MODEL_CLASSES, RULE_CLASSES, LinkRuleClassifier, _ctx, link_extra
 
 FEATURES = ["capture_rate", "rate_pack", "rate_extremes", "rate_temps", "rate_cells", "repeat_ratio",
             "longest_silence_s", "types_present", "phase"]
@@ -121,8 +121,9 @@ class LinkStateModel:
                           data_source=_ctx(context, row, "data_source", "real"),
                           transport=_ctx(context, row, "transport", "none"))
             if cls in RULE_CLASSES:
+                extra = {"rule": self.rule.explain_rule(row, cls), **link_extra(row)}
                 out.append(Finding(kind=f"ml_can_link_{cls}", score=1.0, label=cls, severity="info",
-                                   decided_by="rule", extra={"rule": self.rule.explain_rule(row, cls)}, **common))
+                                   decided_by="rule", extra=extra, **common))
                 run_cls = None
                 continue
             p = float(proba.loc[i, cls])
@@ -131,19 +132,21 @@ class LinkStateModel:
                     run_cls, run_start = cls, row["t_start"] if "t_start" in row else None
                 held = (row["t_start"] - run_start) + 10.0 if run_start is not None else 0.0
                 sev = "anomaly" if held >= self.sustain_s else "advisory"
+                extra = {"held_s": held, "probabilities": proba.loc[i].round(4).to_dict(), **link_extra(row)}
                 out.append(Finding(kind=f"ml_can_link_{cls}", score=p, label=cls, severity=sev, decided_by="model",
-                                   extra={"held_s": held, "probabilities": proba.loc[i].round(4).to_dict()},
-                                   **common))
+                                   extra=extra, **common))
             else:
                 run_cls = None
                 if cls == "ok" and novel[i]:
-                    out.append(Finding(kind="ml_can_link_novelty", score=float(
-                        self.novelty_.score_samples(self._X(X.iloc[[i]]).fillna(-1))[0]), label="novelty",
-                        severity="advisory", decided_by="model", extra={"cut": self.novelty_cut_}, **common))
+                    score = float(self.novelty_.score_samples(self._X(X.iloc[[i]]).fillna(-1))[0])
+                    out.append(Finding(kind="ml_can_link_novelty", score=score, label="novelty", severity="advisory",
+                                       decided_by="model", extra={"cut": self.novelty_cut_, **link_extra(row)},
+                                       **common))
         return out
 
     def explain(self, X: pd.DataFrame, findings: list[Finding]) -> list[Finding]:
-        return findings  # SHAP is added in M5 (ml.explain.shap_utils)
+        from ..explain.shap_utils import explain_link_state
+        return explain_link_state(self, X, findings)
 
     def save(self, path: str) -> None:
         joblib.dump(self, path)

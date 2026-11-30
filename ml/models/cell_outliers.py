@@ -74,11 +74,13 @@ class CellOutlierModel:
                 model_version=self.version, data_source=_ctx(context, row, "data_source", "real"),
                 transport=_ctx(context, row, "transport", "none"),
                 extra={"consecutive": run, "cut": self.cut_, "dev_mv": float(row["dev_mv"]),
+                       "robust_z": float(row["robust_z"]),
                        "drift_slope_mv_s": None if pd.isna(slope := row["drift_slope_mv_s"]) else float(slope)}))
         return out
 
     def explain(self, X: pd.DataFrame, findings: list[Finding]) -> list[Finding]:
-        return findings  # SHAP in M5
+        from ..explain.shap_utils import explain_cell_outliers
+        return explain_cell_outliers(self, X, findings)
 
     def save(self, path: str) -> None:
         joblib.dump(self, path)
