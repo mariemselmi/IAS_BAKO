@@ -194,5 +194,35 @@
       }
     },
     "blocked": "no real session with a logged disturbance (Q13 open): augmented sensitivity only"
+  },
+  "ML-B1": {
+    "version": "0.1.0",
+    "trained_at": "2026-11-30T15:42:30+00:00",
+    "seed": 42,
+    "sessions": {
+      "real": 1,
+      "augmented": 98
+    },
+    "samples": {
+      "real": 969,
+      "augmented": 98,
+      "synthetic": 0
+    },
+    "transport": {
+      "usb": 969
+    },
+    "metrics": {
+      "name": "smallest drift detected in >= 90% of cases, at <= 1% false positives on untouched real points",
+      "smallest_detected_mv": 30,
+      "false_positive_rate": 0.0093
+    },
+    "baseline": {
+      "name": "robust z-score > 3",
+      "smallest_detected_mv": 10,
+      "false_positive_rate": 0.001
+    },
+    "beats_baseline": false,
+    "blocked": "drifts are injected (augmented) on one capture at rest: sensitivity only",
+    "promoted": false
   }
 }
