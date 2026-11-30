@@ -1,0 +1,27 @@
+{
+  "team_db": "var/bako.db",
+  "ml_db": "var/ml.db",
+  "synth_db": "var/ml_synth.db",
+  "artifacts_dir": "ml/artifacts",
+  "backend_url": "http://127.0.0.1:8000",
+  "service_user": "ml-service",
+  "port": 8001,
+  "poll_interval_s": 5,
+  "window_s": 10,
+  "step_s": 2,
+  "readonly_retry": {"attempts": 10, "wait_s": 1.0, "max_wait_s": 30.0},
+  "thresholds": {
+    "ML-A1": {"probability": 0.8, "sustain_s": 30},
+    "ML-A2": {"cusum_h": 5.0, "cusum_k": 0.5},
+    "ML-B1": {"consecutive_snapshots": 3, "robust_z": 3.0},
+    "ML-B2": {},
+    "ML-C1": {},
+    "ML-C2": {}
+  },
+  "cooldown_min": 10,
+  "fp_budget_per_build": 1,
+  "publish": false,
+  "jitter_features": {"esp32-bms-001": false, "esp32-bms-002": false},
+  "llm": {"provider": "none", "model": "", "api_key_env": ""},
+  "language": "en"
+}

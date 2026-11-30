@@ -1,13 +1,15 @@
-pandas>=2.2
-numpy
-scikit-learn>=1.5
-xgboost>=2.0
-shap
-ruptures
-fastapi>=0.115
-uvicorn[standard]>=0.30
-httpx>=0.27
-pydantic>=2
-joblib
-pytest>=8
-ruff
+# ML layer dependencies, pinned after the first install (M0, 30 Nov 2026, Python 3.11, Windows).
+# Install with: pip install -r requirements.txt -r ml/requirements.txt
+pandas==3.1.1
+numpy==2.4.6
+scikit-learn==1.9.1
+xgboost==3.2.0
+shap==0.51.0
+ruptures==1.1.10
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+httpx==0.29.0
+pydantic==2.14.4
+joblib==1.6.0
+pytest==9.2.0
+ruff==0.17.6
