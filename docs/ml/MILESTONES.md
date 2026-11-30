@@ -15,7 +15,7 @@ Deadline: final submission 12 Dec 2026. Spec: `PROPOSAL.md` (what) and `ARCHITEC
 | M4 | Module B: cell outliers (ML-B1) and consistency (ML-B2) | 4 to 6 Dec | done |
 | M5 | Explanations: SHAP and sentence templates | 5 to 6 Dec | done |
 | M6 | Module D fix suggestions and the ML-C1 heuristic | 6 to 7 Dec | done |
-| M7 | Service: runner, publisher, `/ml` page, end to end | 7 to 8 Dec | todo |
+| M7 | Service: runner, publisher, `/ml` page, end to end | 7 to 8 Dec | done |
 | M8 | Stretch: synthetic fleet, Module C demo, local LLM rewording | 8 to 9 Dec | todo |
 | M9 | Validation numbers and report material | 10 to 11 Dec | todo |
 

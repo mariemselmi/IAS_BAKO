@@ -48,5 +48,8 @@
     "api_key_env": ""
   },
   "language": "en",
-  "display_utc_offset_h": 1
+  "display_utc_offset_h": 1,
+  "runner_horizon_s": 900,
+  "consistency_window_s": 300,
+  "consistency_min_snapshots": 20
 }

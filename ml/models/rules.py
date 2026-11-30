@@ -50,6 +50,7 @@ class LinkRuleClassifier:
     offline_silence_s: float = 10.0  # whole window silent: gateway offline (the team's 10 s rule)
     no_ack_repeat: float = 0.5       # one frame repeated ...
     no_ack_cells_max: float = 0.25   # ... and the cell frames (nearly) absent
+    sustain_s: float = 30.0          # a degraded class must hold this long to become an anomaly
     fitted_on: dict = field(default_factory=dict)
 
     # ---- Detector interface -------------------------------------------------------------------
@@ -91,24 +92,36 @@ class LinkRuleClassifier:
         return out
 
     def detect(self, X: pd.DataFrame, context: dict) -> list[Finding]:
-        """One finding per window that is not OK."""
+        """One finding per window that is not OK. Termination and intermittent become severity
+        "anomaly" only once the same class has held for `sustain_s` (as for the model); before
+        that they are advisories. Offline and no-ack are already covered by the team's rules:
+        severity "info", shown, never posted."""
         pred = self.predict(X)
         out = []
+        run_cls, run_start = None, None
         for (_, row), cls in zip(X.iterrows(), pred, strict=True):
+            if cls == "ok" or cls in RULE_CLASSES:
+                run_cls = None
             if cls == "ok":
                 continue
+            held = 0.0
+            if cls in RULE_CLASSES:
+                severity = "info"
+            else:
+                if run_cls != cls:
+                    run_cls, run_start = cls, row.get("t_start")
+                held = float(row["t_start"] - run_start) + 10.0 if run_start is not None else 0.0
+                severity = "anomaly" if held >= self.sustain_s else "advisory"
             out.append(Finding(
                 module=self.module, kind=f"ml_can_link_{cls}",
                 session_id=int(_ctx(context, row, "session_id", 0)),
                 chassis_id=str(_ctx(context, row, "chassis_id", "")),
                 window_start=row["window_start"], window_end=row["window_end"],
-                score=1.0, label=cls,
-                # Offline and no-ack are already covered by the team's rules: shown, never posted.
-                severity="info" if cls in RULE_CLASSES else "anomaly",
+                score=1.0, label=cls, severity=severity,
                 decided_by="rule", model_version=self.version,
                 data_source=_ctx(context, row, "data_source", "real"),
                 transport=_ctx(context, row, "transport", "none"),
-                extra={"rule": self.explain_rule(row, cls), **link_extra(row)}))
+                extra={"rule": self.explain_rule(row, cls), "held_s": held, **link_extra(row)}))
         return out
 
     def explain(self, X: pd.DataFrame, findings: list[Finding]) -> list[Finding]:

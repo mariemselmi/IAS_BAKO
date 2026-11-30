@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAKO ML layer</title>
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  /* Layout only. Colours and components come from the team's theme.css (ISA-101 rules:
+     grey base, colour only for results, one primary action, a status bar). */
+  body{margin:0;background:var(--page);color:var(--text);font-family:var(--sans)}
+  header{display:flex;align-items:baseline;gap:16px;padding:16px 20px 8px}
+  header h1{margin:0;font-size:28px}
+  main{display:grid;gap:16px;padding:8px 20px 72px;grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);padding:14px 16px;overflow:auto}
+  section.wide{grid-column:1/-1}
+  section h2{margin:0 0 10px;font-size:15px;font-weight:600}
+  .note{color:var(--text-2);font-size:13px;margin:6px 0 0}
+  .sentence{color:var(--text);font-size:14px;line-height:1.4}
+  .tag{font-size:12px;color:var(--text-3)}
+  footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:22px;align-items:center;padding:10px 20px;
+         background:var(--panel);border-top:1px solid var(--line);font-size:13px;color:var(--text-2)}
+  td select{padding:5px 8px} td input{padding:5px 8px;width:140px}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="display">ML layer</h1>
+  <span class="eyebrow">Findings are explanations of what the model saw, not causes. Advisories stay on this page.</span>
+  <span style="flex:1"></span>
+  <select id="lang" aria-label="Language"><option value="en">English</option><option value="fr">Français</option></select>
+</header>
+<main>
+  <section>
+    <h2>Link health per session</h2>
+    <table><thead><tr><th>Session</th><th>Chassis</th><th>State</th><th class="n">Capture</th><th>Window end</th></tr></thead>
+      <tbody id="link"><tr><td colspan="5" class="muted">No CAN windows yet.</td></tr></tbody></table>
+  </section>
+  <section>
+    <h2>Battery consistency per chassis</h2>
+    <table><thead><tr><th>Chassis</th><th>In band</th><th>Outside</th><th>Bands</th></tr></thead>
+      <tbody id="consistency"><tr><td colspan="4" class="muted">No result yet.</td></tr></tbody></table>
+    <p class="note">Provisional bands come from one reference capture and never raise an anomaly (Q15).</p>
+  </section>
+  <section>
+    <h2>Predictions</h2>
+    <table><thead><tr><th>Session</th><th>Prediction</th><th class="n">Value</th><th>Source</th></tr></thead>
+      <tbody id="predictions"><tr><td colspan="4" class="muted">No prediction yet.</td></tr></tbody></table>
+  </section>
+  <section>
+    <h2>Interventions waiting for a fix code</h2>
+    <table><thead><tr><th>Intervention</th><th>Anomaly</th><th>Action</th><th>Fix code</th><th></th></tr></thead>
+      <tbody id="waiting"><tr><td colspan="5" class="muted">Nothing waiting.</td></tr></tbody></table>
+  </section>
+  <section class="wide">
+    <h2>Findings</h2>
+    <table><thead><tr><th>Time</th><th>Session</th><th>Module</th><th>Severity</th><th>Sentence</th><th>Write-back</th></tr></thead>
+      <tbody id="findings"><tr><td colspan="6" class="muted">No finding yet.</td></tr></tbody></table>
+  </section>
+</main>
+<footer id="status"><span class="dot">Connecting</span></footer>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sev = s => s === "anomaly" ? "bad" : (s === "advisory" ? "warn" : "ok");
+let lang = localStorage.getItem("ml-lang") || "en";
+$("lang").value = lang;
+$("lang").onchange = e => { lang = e.target.value; localStorage.setItem("ml-lang", lang); refresh(); };
+let codes = [];
+
+function rows(id, list, render, empty) {
+  $(id).innerHTML = list.length ? list.map(render).join("") : `<tr><td colspan="6" class="muted">${empty}</td></tr>`;
+}
+
+async function refresh() {
+  let o;
+  try { o = await (await fetch("/ml/api/overview")).json(); } catch (e) {
+    $("status").innerHTML = `<span class="dot bad">ML service unreachable</span>`; return;
+  }
+  codes = o.fix_codes;
+  const h = o.health;
+  $("status").innerHTML = [
+    `<span class="dot ${h.runner === "ok" ? "ok" : "warn"}">Runner: ${esc(h.runner)}</span>`,
+    `<span class="dot ${h.team_db.readable ? "ok" : "bad"}">Team DB: ${h.team_db.readable ? "readable" : "waiting"}</span>`,
+    `<span>Write-back: ${h.publish ? "on" : "off (page only)"}</span>`,
+    `<span>Publisher: ${esc(h.publisher)}</span>`,
+    `<span>Lag: ${h.lag_s == null ? "n/a" : Math.round(h.lag_s) + " s"}</span>`,
+    `<span class="tag">v${esc(h.version)}</span>`].join("");
+  rows("link", o.link, r => `<tr><td>${r.session_id}</td><td>${esc(r.chassis_id)}</td>
+      <td><span class="dot ${r.label === "ok" ? "ok" : sev(r.severity)}">${esc(r.label)}</span></td>
+      <td class="n">${r.extra.capture_rate != null ? (100 * r.extra.capture_rate).toFixed(1) + " %" : ""}</td>
+      <td class="mono">${esc(r.window_end)}</td></tr>`, "No degraded window seen.");
+  rows("consistency", o.consistency, r => `<tr><td>${esc(r.chassis_id)}</td><td>${r.in_band}</td>
+      <td>${r.out_of_band.map(x => esc(x.feature) + " " + esc(x.value)).join(", ") || "none"}</td>
+      <td>${esc(r.band_origin)}</td></tr>`, "No result yet.");
+  rows("predictions", o.predictions, r => `<tr><td>${r.session_id}</td><td>${esc(r.kind)}</td>
+      <td class="n">${r.value == null ? "" : Math.round(r.value) + " min"}</td>
+      <td>${r.data_source === "synthetic" ? "simulated" : "heuristic, real session"}</td></tr>`, "No prediction yet.");
+  rows("waiting", o.waiting_fix_code, r => `<tr><td>${r.id}</td><td>${r.anomaly_id} ${esc(r.type)}</td>
+      <td>${esc(r.action)}</td><td><select id="code-${r.id}">${codes.map(c =>
+        `<option value="${c.code}">${esc(c[lang])}</option>`).join("")}</select>
+      <input id="note-${r.id}" placeholder="note"></td>
+      <td><button onclick="tag(${r.id})">Save</button></td></tr>`, "Nothing waiting.");
+  rows("findings", o.findings, f => `<tr class="${f.severity === "anomaly" ? "alarm" : ""}">
+      <td class="mono">${esc((f.window_start || "").slice(11, 19))}</td><td>${f.session_id}</td><td>${esc(f.module)}</td>
+      <td><span class="dot ${sev(f.severity)}">${esc(f.severity)}</span></td>
+      <td class="sentence">${esc(f.sentence[lang] || f.sentence.en || f.kind)}
+        <div class="tag">${esc(f.data_source)} · ${esc(f.transport)} · ${esc(f.decided_by)} ${esc(f.model_version)}</div></td>
+      <td>${esc(f.status)}</td></tr>`, "No finding yet.");
+}
+
+async function tag(id) {
+  const body = {fix_code: $("code-" + id).value, note: $("note-" + id).value, user: "sup-01"};
+  const r = await fetch(`/ml/api/interventions/${id}/fix_code`,
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (!r.ok) alert((await r.json()).detail);
+  refresh();
+}
+
+function live() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ml/ws`);
+  ws.onmessage = () => refresh();
+  ws.onclose = () => setTimeout(live, 3000);
+}
+refresh(); live(); setInterval(refresh, 5000);
+</script>
+</body>
+</html>

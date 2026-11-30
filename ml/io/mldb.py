@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS findings (
     status        TEXT NOT NULL DEFAULT 'open'
 );
 CREATE INDEX IF NOT EXISTS ix_findings_session ON findings (session_id, kind);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_findings
+    ON findings (session_id, module, kind, COALESCE(label, ''), window_start, data_source);
 
 CREATE TABLE IF NOT EXISTS predictions (
     session_id    INTEGER NOT NULL,
@@ -97,7 +99,15 @@ CREATE TABLE IF NOT EXISTS posts (
     status_code  INTEGER,
     response     TEXT,
     anomaly_id   INTEGER,
-    retry_count  INTEGER NOT NULL DEFAULT 0
+    retry_count  INTEGER NOT NULL DEFAULT 0,
+    next_try_at  TEXT,                     -- set while a backend outage is being retried
+    dedupe_key   TEXT                      -- session|kind|label
+);
+
+CREATE TABLE IF NOT EXISTS suspensions (
+    module       TEXT PRIMARY KEY,         -- module dropped to advisory-only (false-positive budget)
+    reason       TEXT NOT NULL,
+    at           TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS fix_tags (
@@ -124,7 +134,7 @@ CREATE INDEX IF NOT EXISTS ix_cases_family ON cases (family);
 """
 
 TABLES = ("watermarks", "windows", "findings", "predictions", "consistency", "sentences", "posts",
-          "fix_tags", "cases")
+          "fix_tags", "cases", "suspensions")
 
 
 class MLDB:

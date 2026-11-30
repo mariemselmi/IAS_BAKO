@@ -163,7 +163,7 @@ def test_service_health_creates_mldb(team_env, tmp_path):
     from ml.service.app import create_app
 
     cfg = config.load(team_db=str(team_env.db_path), ml_db=str(tmp_path / "ml.db"))
-    with TestClient(create_app(cfg)) as c:
+    with TestClient(create_app(cfg, start_loop=False)) as c:
         h = c.get("/ml/api/health").json()
     assert (tmp_path / "ml.db").exists()
     assert h["status"] == "ok" and h["publish"] is False

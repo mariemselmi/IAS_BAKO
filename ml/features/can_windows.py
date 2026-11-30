@@ -36,8 +36,9 @@ def _expected(window_s: float, period_ms: int) -> float:
 
 def window_features(frames: pd.DataFrame, window_s: float = 10.0, step_s: float = 2.0,
                     phases: pd.DataFrame | None = None, transport: str = "none", data_source: str = "real",
-                    label: str | None = None, jitter: bool = False) -> pd.DataFrame:
-    """Window features for the frames of one session (one gateway)."""
+                    label: str | None = None, jitter: bool = False, start: float | None = None) -> pd.DataFrame:
+    """Window features for the frames of one session (one gateway). Windows start at `start`
+    (unix seconds; default the first frame) and every `step_s` after it; only full windows."""
     periods = nominal_periods_ms()
     data_source = source_of(frames, data_source)
     if frames.empty:
@@ -58,7 +59,7 @@ def window_features(frames: pd.DataFrame, window_s: float = 10.0, step_s: float 
     ph_v = phases["phase"].to_numpy() if phases is not None and len(phases) else np.array([])
 
     rows = []
-    start = t[0]
+    start = float(t[0]) if start is None else float(start)
     n_windows = int(math.floor((t[-1] - start - window_s) / step_s + 1e-9)) + 1 if t[-1] - start >= window_s else 0
     session_id = frames["session_id"].iloc[0]
     gateway_id = frames["gateway_id"].iloc[0]

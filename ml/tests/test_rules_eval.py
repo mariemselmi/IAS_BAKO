@@ -73,7 +73,16 @@ def test_link_rule_findings_well_formed():
         assert f.kind == f"ml_can_link_{f.label}" and f.session_id == 7 and f.chassis_id == "BK26-0146"
         assert f.transport == "usb" and f.data_source == "real" and f.extra["rule"]
     sev = {f.label: f.severity for f in found}
-    assert sev == {"termination": "anomaly", "intermittent": "anomaly", "no_ack": "info", "offline": "info"}
+    # single windows: not sustained for 30 s yet
+    assert sev == {"termination": "advisory", "intermittent": "advisory", "no_ack": "info", "offline": "info"}
+
+
+def test_link_rule_anomaly_only_when_sustained():
+    rows = [{**CASES["termination"], "t_start": 1000.0 + 2 * i} for i in range(15)]
+    found = LinkRuleClassifier().detect(pd.DataFrame(rows), {})
+    held = [f.extra["held_s"] for f in found]
+    assert held[0] == 10.0 and held[-1] == 38.0
+    assert [f.severity for f in found] == ["advisory"] * 10 + ["anomaly"] * 5  # from 30 s held
 
 
 def test_link_rule_real_capture_is_ok():
