@@ -1,0 +1,100 @@
+{
+  "module": "ML-A1",
+  "evaluated_at": "2026-11-30T15:36:53+00:00",
+  "metric": "macro_f1 over ['ok', 'termination', 'intermittent']",
+  "classes_in_test": [
+    "ok"
+  ],
+  "model": {
+    "name": "XGBoost + rules (ML-A1)",
+    "value": 1.0,
+    "ci95": [
+      1.0,
+      1.0
+    ]
+  },
+  "baseline": {
+    "name": "rules.link_rule_classifier",
+    "value": 1.0,
+    "ci95": [
+      1.0,
+      1.0
+    ]
+  },
+  "improvement": 0.0,
+  "improvement_ci95": [
+    0.0,
+    0.0
+  ],
+  "bootstrap": {
+    "unit": "window",
+    "n": 1000
+  },
+  "beats_baseline": false,
+  "confounded": {
+    "ok": [
+      "usb"
+    ],
+    "termination": [
+      "usb"
+    ],
+    "intermittent": [
+      "usb"
+    ]
+  },
+  "test_sources": [
+    "real"
+  ],
+  "folds": 1,
+  "counts": {
+    "all": {
+      "sessions": {
+        "augmented": 30,
+        "real": 1
+      },
+      "windows": {
+        "augmented": 1676,
+        "real": 59
+      },
+      "transport": {
+        "usb": 1735
+      },
+      "labels": {
+        "ok": 720,
+        "termination": 354,
+        "intermittent": 354,
+        "no_ack": 278,
+        "offline": 29
+      }
+    },
+    "test": {
+      "sessions": {
+        "real": 1
+      },
+      "windows": {
+        "real": 59
+      },
+      "transport": {
+        "usb": 59
+      },
+      "labels": {
+        "ok": 59
+      }
+    }
+  },
+  "confusion": {
+    "labels": [
+      "ok"
+    ],
+    "model": [
+      [
+        59
+      ]
+    ],
+    "baseline": [
+      [
+        59
+      ]
+    ]
+  }
+}

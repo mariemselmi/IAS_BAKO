@@ -1,0 +1,174 @@
+{
+  "module": "ML-A1-sensitivity",
+  "evaluated_at": "2026-11-30T15:37:37+00:00",
+  "metric": "macro_f1 over ['ok', 'termination', 'intermittent']",
+  "classes_in_test": [
+    "ok",
+    "termination",
+    "intermittent"
+  ],
+  "model": {
+    "name": "XGBoost + rules (ML-A1)",
+    "value": 0.8144,
+    "ci95": [
+      0.7571,
+      0.8601
+    ]
+  },
+  "baseline": {
+    "name": "rules.link_rule_classifier",
+    "value": 0.7987,
+    "ci95": [
+      0.7325,
+      0.8478
+    ]
+  },
+  "improvement": 0.0157,
+  "improvement_ci95": [
+    0.001,
+    0.0391
+  ],
+  "bootstrap": {
+    "unit": "session",
+    "n": 1000
+  },
+  "beats_baseline": true,
+  "confounded": {
+    "ok": [
+      "usb"
+    ],
+    "termination": [
+      "usb"
+    ],
+    "intermittent": [
+      "usb"
+    ]
+  },
+  "test_sources": "all",
+  "folds": 31,
+  "counts": {
+    "all": {
+      "sessions": {
+        "augmented": 30,
+        "real": 1
+      },
+      "windows": {
+        "augmented": 1676,
+        "real": 59
+      },
+      "transport": {
+        "usb": 1735
+      },
+      "labels": {
+        "ok": 720,
+        "termination": 354,
+        "intermittent": 354,
+        "no_ack": 278,
+        "offline": 29
+      }
+    },
+    "test": {
+      "sessions": {
+        "augmented": 30,
+        "real": 1
+      },
+      "windows": {
+        "augmented": 1676,
+        "real": 59
+      },
+      "transport": {
+        "usb": 1735
+      },
+      "labels": {
+        "ok": 720,
+        "termination": 354,
+        "intermittent": 354,
+        "no_ack": 278,
+        "offline": 29
+      }
+    }
+  },
+  "confusion": {
+    "labels": [
+      "intermittent",
+      "no_ack",
+      "offline",
+      "ok",
+      "termination"
+    ],
+    "model": [
+      [
+        157,
+        0,
+        0,
+        197,
+        0
+      ],
+      [
+        0,
+        278,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        29,
+        0,
+        0
+      ],
+      [
+        10,
+        0,
+        0,
+        705,
+        5
+      ],
+      [
+        0,
+        0,
+        0,
+        11,
+        343
+      ]
+    ],
+    "baseline": [
+      [
+        147,
+        0,
+        0,
+        194,
+        13
+      ],
+      [
+        0,
+        278,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        29,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        706,
+        14
+      ],
+      [
+        0,
+        0,
+        0,
+        13,
+        341
+      ]
+    ]
+  }
+}

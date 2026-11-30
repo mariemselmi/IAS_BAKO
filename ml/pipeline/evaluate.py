@@ -134,6 +134,7 @@ def evaluate_classifier(module: str, data: pd.DataFrame, make_model: Callable, m
     result = {
         "module": module, "evaluated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "metric": f"macro_f1 over {list(metric_labels)}",
+        "classes_in_test": [c for c in metric_labels if (y == c).any()],
         "model": {"name": model_name, "value": round(m_val, 4), "ci95": boot["model_ci95"]},
         "baseline": {"name": baseline_name, "value": round(b_val, 4), "ci95": boot["baseline_ci95"]},
         "improvement": round(m_val - b_val, 4), "improvement_ci95": boot["improvement_ci95"],
@@ -174,7 +175,8 @@ def to_markdown(r: dict) -> str:
         f"# Evaluation: {r['module']}", "",
         f"Evaluated {r['evaluated_at']}. Leave one session out, {r['folds']} folds. Test sources: {r['test_sources']}.",
         "",
-        f"Test data: sessions {t['sessions']}, windows {t['windows']}, transport {t['transport']}.", "",
+        f"Test data: sessions {t['sessions']}, windows {t['windows']}, transport {t['transport']}. "
+        f"Classes present in the test set: {r.get('classes_in_test')}.", "",
         "| | Value | 95 % interval |", "| --- | --- | --- |",
         f"| {r['model']['name']} ({r['metric']}) | {r['model']['value']} | {r['model']['ci95']} |",
         f"| {r['baseline']['name']} | {r['baseline']['value']} | {r['baseline']['ci95']} |",

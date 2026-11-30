@@ -37,7 +37,7 @@ def save(reg: dict, path: str | Path = REGISTRY) -> None:
 
 def is_promotable(result: dict) -> bool:
     lower = (result.get("improvement_ci95") or [None])[0]
-    return lower is not None and lower > 0 and not result.get("confounded")
+    return lower is not None and lower > 0 and not result.get("confounded") and not result.get("blocked")
 
 
 def entry_from(result: dict, version: str, seed: int, data: pd.DataFrame, gateways: list[str] | None = None,
