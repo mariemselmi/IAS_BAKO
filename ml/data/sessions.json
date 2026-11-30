@@ -1,0 +1,38 @@
+{
+  "_comment": "Labels for real sessions. One entry per known capture. A team-DB session matches an entry by chassis (and gateway when given). 'available: false' means the capture is not in the repository yet (request R4). Labels describe what is known about the whole session, never a confirmed cause unless stated.",
+  "sessions": [
+    {
+      "key": "iss-capture",
+      "chassis": "BK26-0146",
+      "capture": "data/raw/bms_log_car_Bako.txt",
+      "available": true,
+      "transport": "usb",
+      "bus": "iss",
+      "label": "ok",
+      "data_source": "real",
+      "notes": "ISS board log recorded while charging: 3,197 frames over 128 s, 9 battery IDs. A different bus from the car, kept separate. Battery baseline and healthy-link windows."
+    },
+    {
+      "key": "car-usb-live",
+      "chassis": null,
+      "capture": "live.db",
+      "available": false,
+      "transport": "usb",
+      "bus": "car",
+      "label": "ok",
+      "data_source": "real",
+      "notes": "First live capture on the car, 23 Nov 2026, 74 s, 1,852 frames, about 100 % capture. Waiting for R4."
+    },
+    {
+      "key": "car-wifi",
+      "chassis": null,
+      "capture": null,
+      "available": false,
+      "transport": "wifi",
+      "bus": "car",
+      "label": "degraded_unconfirmed",
+      "data_source": "real",
+      "notes": "Live session over Wi-Fi, 2,679 of 2,907 expected frames (92.1 %). Degraded, cause unconfirmed: missing terminator or Wi-Fi loss. Waiting for R4."
+    }
+  ]
+}

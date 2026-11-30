@@ -9,7 +9,7 @@ Deadline: final submission 12 Dec 2026. Spec: `PROPOSAL.md` (what) and `ARCHITEC
 | ID | Milestone | Target | Status |
 | --- | --- | --- | --- |
 | M0 | Foundation: package, config, read-only DB access | 1 Dec | done |
-| M1 | Data: CAN windows, battery snapshots, labels, augmentation | 1 to 2 Dec | todo |
+| M1 | Data: CAN windows, battery snapshots, labels, augmentation | 1 to 2 Dec | done |
 | M2 | Rule baselines and the evaluation harness | 2 Dec | todo |
 | M3 | Module A: link state (ML-A1) and change points (ML-A2) | 2 to 4 Dec | todo |
 | M4 | Module B: cell outliers (ML-B1) and consistency (ML-B2) | 4 to 6 Dec | todo |
