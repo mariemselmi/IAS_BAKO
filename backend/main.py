@@ -30,6 +30,7 @@ def create_app(rt: Runtime | None = None, start_background: bool = True) -> Fast
         else:
             runtime.loop = asyncio.get_running_loop()
             runtime.hub.attach(runtime.loop)
+            runtime.frames_hub.attach(runtime.loop)
         yield
         if start_background:
             await runtime.stop()
@@ -57,6 +58,17 @@ def create_app(rt: Runtime | None = None, start_background: bool = True) -> Fast
     @app.get("/dashboard", include_in_schema=False)
     def dashboard():
         return FileResponse(STATIC / "dashboard.html", media_type="text/html", headers=NO_CACHE)
+
+    @app.get("/station", include_in_schema=False)
+    def station_page():
+        """Connectivity check station page (ui/connectivity_check.html). Served here so it can read
+        the gateway's frames over the backend and save its results to the build record."""
+        return FileResponse(ROOT / "ui" / "connectivity_check.html", media_type="text/html", headers=NO_CACHE)
+
+    @app.get("/data/raw/bms_log_car_Bako.txt", include_in_schema=False)
+    def demo_recording():
+        """The recorded capture, for the station page's Demo recording button."""
+        return FileResponse(ROOT / "data" / "raw" / "bms_log_car_Bako.txt", media_type="text/plain")
 
     @app.get("/static/{name:path}", include_in_schema=False)
     def static(name: str):
@@ -295,5 +307,22 @@ def create_app(rt: Runtime | None = None, start_background: bool = True) -> Fast
             pass
         finally:
             runtime.hub.unsubscribe(q)
+
+    @app.websocket("/ws/frames")
+    async def ws_frames(socket: WebSocket, gateway: str = Query(...)):
+        """Every CAN frame from one gateway, as it arrives (station page)."""
+        await socket.accept()
+        q = runtime.frames_hub.subscribe()
+        tag = f'"gateway": "{gateway}"'
+        try:
+            await socket.send_json({"type": "hello", "data": {"gateway": gateway, "now": clock.iso()}})
+            while True:
+                msg = await q.get()
+                if tag in msg:
+                    await socket.send_text(msg)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            runtime.frames_hub.unsubscribe(q)
 
     return app

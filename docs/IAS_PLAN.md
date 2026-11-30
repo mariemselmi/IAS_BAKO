@@ -291,6 +291,12 @@ listen-only works there.
 
 ---
 
+> **2026-11-29: new documents analysed, see `DOCS_FINDINGS.md`.** Key facts: the car's CAN bus is
+> battery + dashboard only (motor controller has no CAN, no OBD port on this car, so CAN-M is dropped);
+> lights are not on CAN but each has a wire at the dashboard connector; the ISS board runs from car 12 V
+> on J9; correct dividers ×4.77 / ×40.2, LEDs GPIO 25/26; flag 0x04 = battery depleted; missing CAN
+> termination likely explains 92 % capture.
+
 ## 12. Decisions log
 
 | Date | Decision |

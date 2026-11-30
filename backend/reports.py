@@ -57,6 +57,7 @@ def session_record(rt: "Runtime", s: dict) -> dict:
         "session": s, "phase_name": rt.cfg.phase_name(s["model"], s["phase"]),
         "bindings": bindings, "route": route, "events": events,
         "anomalies": anomalies, "alerts": alerts, "gaps": gaps,
+        "station_checks": [e for e in events if e["type"] == "station_check"],
         "battery": battery_evidence(rt, sid), "sensors": sensor_evidence(rt, sid),
         "can_capture": capture_rate(rt, s),
         "completeness": kpi.record_complete(rt, s) if s["status"] == "complete" else None,
@@ -281,6 +282,30 @@ def build_record_pdf(rt: "Runtime", session: dict) -> Path:
                      len(op["instances"]), val, conf.get("by") or "", op["status"].upper()])
     pdf.table(["Ph", "Operation", "Stn", "Start", "End", "Min/tgt", "Runs", "Value", "Confirmed by", "Result"],
               rows, [7, 38, 10, 20, 20, 16, 10, 20, 22, 19])
+
+    pdf.h2("Connectivity checks (station page)")
+    checks = rec["station_checks"]
+    rows = []
+    for e in checks:
+        p = e["payload"] or {}
+        failed = [c["name"] for c in p.get("checks", []) if c.get("status") == "fail"]
+        rows.append([_hm(rt, e["timestamp"]), p.get("test", ""), p.get("attempt") or "", e["user"] or "",
+                     p.get("source", ""), (p.get("result") or "").upper(),
+                     ("failed: " + ", ".join(failed)) if failed else
+                     (f"{p.get('warnings')} warning(s)" if p.get("warnings") else "all passed")])
+    pdf.table(["Time", "Test", "Try", "By", "Source", "Result", "Detail"], rows, [20, 24, 9, 16, 34, 14, 65])
+    by_test: dict[str, dict] = {}
+    for e in checks:
+        by_test[(e["payload"] or {}).get("test", "")] = e
+    for test, e in by_test.items():
+        p = e["payload"] or {}
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.cell(0, 6, _t(f"Last result of {test}, attempt {p.get('attempt') or '-'}, {_local(rt, e['timestamp'])}: "
+                          f"{(p.get('result') or '').upper()}"), new_x="LMARGIN", new_y="NEXT")
+        pdf.table(["Test", "Component", "Limit", "Measured", "Result"],
+                  [[c.get("name") or "", c.get("component") or "", c.get("limit") or "", c.get("value") or "",
+                    (c.get("status") or "").upper()] for c in p.get("checks", [])],
+                  [62, 32, 36, 40, 20])
 
     pdf.h2("Anomalies and interventions")
     rows = []

@@ -100,9 +100,14 @@ def decode_18FF28F4(data: bytes) -> list[Signal]:
         Signal("soc", soc, "%", "0 to 100"),
         Signal("fault_level", fault_level, "", "0"),
         Signal("error_code", error_code, "", "0"),
+        # Status bits per the battery protocol (docs/bat72230Ah.pdf, message 1.1).
+        # Bit 0x04 is "battery depleted" (low charge), not "discharging".
+        Signal("charge_cable", bool(flags & 0x01), "", "status"),
         Signal("charging", bool(flags & 0x02), "", "status"),
-        Signal("discharging", bool(flags & 0x04), "", "status"),
+        Signal("depleted", bool(flags & 0x04), "", "False"),
         Signal("bms_ready", bool(flags & 0x08), "", "status"),
+        Signal("discharge_contactor", bool(flags & 0x10), "", "status"),
+        Signal("charge_contactor", bool(flags & 0x20), "", "status"),
     ]
 
 

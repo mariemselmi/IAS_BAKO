@@ -4,9 +4,20 @@
 
 // ---- Identity and network --------------------------------------------------
 #define GATEWAY_ID        "esp32-bms-001"      // must be in the backend gateway inventory
+// Wi-Fi name, password and backend address live in secrets.h, which git ignores.
+// Copy secrets.example.h to secrets.h and fill it in. Without it, the placeholders below are used.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+#ifndef WIFI_SSID
 #define WIFI_SSID         "CHANGE_ME"
+#endif
+#ifndef WIFI_PASSWORD
 #define WIFI_PASSWORD     "CHANGE_ME"
+#endif
+#ifndef BACKEND_HOST
 #define BACKEND_HOST      "192.168.1.10"       // PC running `python -m backend`
+#endif
 #define BACKEND_TCP_PORT  5000
 
 // ---- CAN (MCP2515 on the ISS board) ----------------------------------------
@@ -32,14 +43,22 @@
 #define PIN_CURRENT_OUT   32
 #define PIN_HANDBRAKE     34
 #define PIN_ONEWIRE       15
-// Divider ratios (input volts per ADC volt). OPEN 3: measure on the board.
-#define DIV_V12           5.70f
-#define DIV_V72           30.0f
-#define DIV_MPPT          30.0f
-#define DIV_HANDBRAKE     5.70f
-#define HANDBRAKE_ON_V    6.0f                // line voltage above this = handbrake engaged
-// ACS712, output scaled to the ADC. OPEN 3: confirm variant (5 A 185 mV/A, 20 A 100, 30 A 66)
-// and the divider in front of the ADC; values here are at the ADC pin.
+// Divider ratios (input volts per ADC volt), from the ISS board design (docs/main.pdf):
+//   12 V inputs: 2.65 k / (10 k + 2.65 k)  -> x 4.774
+//   72 V inputs: 1.2 k  / (47 k + 1.2 k)   -> x 40.17
+// Check each against a multimeter on the car and fine-tune here.
+#define DIV_V12           4.774f
+#define DIV_V72           40.17f
+#define DIV_MPPT          40.17f
+#define DIV_HANDBRAKE     4.774f
+// Handbrake (J4): the ISS board feeds it through an NPN stage with a pull-up, so the level seen
+// by the ESP32 may be inverted. Pull and release the lever and watch "v12_handbrake" in the
+// dashboard: if "engaged" shows the wrong way round, set HANDBRAKE_INVERT to 1.
+#define HANDBRAKE_ON_V    6.0f                // line voltage above this = high level
+#define HANDBRAKE_INVERT  0                   // 0: high = engaged, 1: low = engaged
+// ACS712-30A (66 mV/A, centred at 1.65 V at the ADC), per the ISS report. On the ISS board the two
+// current inputs measure the SOLAR PANEL current (current_in, J11) and the MPPT OUTPUT current
+// (current_out, J16), not the DC-DC. With nothing wired to them they read garbage: ignore them.
 #define ACS_ZERO_MV       1650.0f
 #define ACS_MV_PER_A      66.0f
 
@@ -69,5 +88,6 @@ static const ProbeMap PROBES[] = {
 #define SMS_RATE_LIMIT_MS (15UL * 60UL * 1000UL)
 
 // ---- Status LEDs -------------------------------------------------------------
-#define PIN_LED1          2                   // connectivity. Check the ISS board LED pins.
-#define PIN_LED2          4                   // system health
+// ISS board LEDs are on GPIO 25 and 26. Do not use GPIO 4: it is the MCP2515 interrupt line.
+#define PIN_LED1          25                  // connectivity
+#define PIN_LED2          26                  // system health

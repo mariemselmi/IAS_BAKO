@@ -251,7 +251,7 @@ static void readSensors() {
   sen.iIn = readAmps(PIN_CURRENT_IN);
   sen.iOut = readAmps(PIN_CURRENT_OUT);
   sen.vHandbrake = readVolts(PIN_HANDBRAKE, DIV_HANDBRAKE);
-  sen.handbrake = sen.vHandbrake >= HANDBRAKE_ON_V;
+  sen.handbrake = (sen.vHandbrake >= HANDBRAKE_ON_V) != (HANDBRAKE_INVERT != 0);
 
   // Temperatures come from the conversion requested at the end of the previous
   // cycle (non-blocking), so CAN frames are not lost while the probes convert.

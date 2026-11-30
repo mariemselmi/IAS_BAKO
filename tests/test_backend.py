@@ -342,3 +342,58 @@ def test_config_edit_validation(env):
     cfg = c.get("/api/config").json()
     bad = {**cfg, "models": {}}
     assert c.put("/api/config", json=bad).status_code == 422
+
+
+# ---- station page (connectivity check) ------------------------------------------------------
+
+def _checks(fail_fault: bool) -> list[dict]:
+    return [
+        {"id": "talk", "k": "K01", "component": "BMS", "name": "Battery is sending data", "limit": "at least 7 per s",
+         "value": "10.0 /s", "status": "pass"},
+        {"id": "fault", "k": "K01", "component": "BMS", "name": "No battery fault", "limit": "level 0, code 0",
+         "value": "level 2, code 27" if fail_fault else "none", "status": "fail" if fail_fault else "pass",
+         "detail": "The battery reports fault level 2, error code 27." if fail_fault else None},
+        {"id": "soc", "k": "K01", "component": "Battery pack", "name": "Charge level for release",
+         "limit": "at least 20 %", "value": "12 %", "status": "warn"},
+    ]
+
+
+def test_station_check_in_build_record(env):
+    rt, c = env
+    s = c.post("/api/sessions", json={"chassis": "BK-0300", "model": "BAKO-B1", "gateway": GW,
+                                      "manager_id": "mgr-01"}).json()
+    sid = s["session_id"]
+    base = dict(type="station_check", chassis="BK-0300", operation="P3-BATT-CHECK", test="battery_stage",
+                user="op-07", source="gateway esp32-bms-001")
+    # validation
+    assert c.post("/api/events", json={**base, "result": "maybe", "checks": _checks(False)}).status_code == 422
+    assert c.post("/api/events", json={**base, "result": "pass", "checks": []}).status_code == 422
+    assert c.post("/api/events", json={**base, "result": "pass", "operation": "NOPE",
+                                       "checks": _checks(False)}).status_code == 422
+    # a failed attempt, then a pass after the fix
+    e1 = ev(c, **base, result="fail", attempt=1, checks=_checks(True))["event"]
+    assert e1["station"] == "S3" and e1["phase"] == 3 and e1["payload"]["failed"] == 1
+    clock.advance(120)
+    ev(c, **base, result="pass", attempt=2, checks=_checks(False))
+    rec = c.get(f"/api/sessions/{sid}").json()
+    assert [e["payload"]["result"] for e in rec["station_checks"]] == ["fail", "pass"]
+    assert rec["station_checks"][1]["payload"]["warnings"] == 1
+    # the PDF builds with the new section (content streams are compressed, so check the record data
+    # and that the file is produced)
+    from backend import reports
+    path = reports.build_record_pdf(rt, rt.db.one("SELECT * FROM sessions WHERE session_id = ?", (sid,)))
+    assert path.is_file() and path.stat().st_size > 1000
+
+
+def test_frames_websocket(env):
+    rt, c = env
+    rt.ingest.handle_line(None, "HELLO " + GW)
+    with c.websocket_connect(f"/ws/frames?gateway={GW}") as ws:
+        assert ws.receive_json()["type"] == "hello"
+        rt.ingest.handle_line(GW, frame(0x18FF28F4, OK_PACK))
+        rt.ingest.handle_line("other-gw", "HELLO other-gw")
+        rt.ingest.handle_line("other-gw", frame(0x18FE28F4, EXTREMES))
+        rt.ingest.handle_line(GW, frame(0x18FE28F4, EXTREMES))
+        m1, m2 = ws.receive_json(), ws.receive_json()
+    assert m1["data"]["id"] == "18FF28F4" and m1["data"]["data"] == "00 56 8C 13 60 02 00 00"
+    assert m2["data"]["id"] == "18FE28F4" and m2["data"]["gateway"] == GW   # other gateway filtered out

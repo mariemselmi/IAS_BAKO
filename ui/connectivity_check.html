@@ -164,6 +164,8 @@ table{width:100%;border-collapse:collapse}
 .sb select.in{height:22px;font-size:12px;padding:0 4px}
 .sb b{color:var(--fg);font-weight:500}
 .led{width:9px;height:9px;border-radius:50%;background:#4a5158;display:inline-block}
+.hide{display:none!important}
+.recst.ok{color:var(--ok-fg)} .recst.warn{color:var(--warn-fg)} .recst.bad{color:var(--bad-fg)}
 .led.on{background:var(--ok-fg)} .led.rp{background:var(--act-fg)} .led.err{background:var(--bad-fg)}
 .sb .stat{display:flex;gap:4px}
 </style>
@@ -174,8 +176,9 @@ table{width:100%;border-collapse:collapse}
   <div class="brand"><b>BAKO</b><span>Connectivity test station</span></div>
   <div class="fld"><label for="iCh">Vehicle (chassis)</label><input class="in" id="iCh" value="BK26-0146" size="12"></div>
   <div class="fld"><label for="iModel">Model</label><select class="in" id="iModel"><option value="bee">BAKO Bee, 19 cells</option></select></div>
-  <div class="fld"><label for="iOp">Operator</label><input class="in" id="iOp" value="OP-01" size="7"></div>
+  <div class="fld"><label for="iOp">Operator</label><input class="in" id="iOp" value="op-01" size="7"></div>
   <div class="fld"><label>Stop</label><div class="ro">Electrical integration, state C</div></div>
+  <div class="fld"><label>Build record</label><div class="ro recst" id="recState">not linked</div></div>
   <div class="sp"></div>
   <button class="btn" id="bClose" disabled title="Records the end of this vehicle's session at this stop">Close vehicle</button>
   <div class="clock" id="clock"></div>
@@ -217,7 +220,7 @@ table{width:100%;border-collapse:collapse}
         <line class="wire" id="wChg" x1="60" y1="82" x2="60" y2="135"/>
         <line class="wire dim" x1="195" y1="82" x2="195" y2="135"/>
         <polyline class="wire dim" points="245,82 245,110 370,110 370,135"/>
-        <text class="wl" x="200" y="124">CAN-M</text>
+        <text class="wl" x="200" y="124">wired, no CAN</text>
         <text class="wl" x="300" y="104">board inputs</text>
         <!-- nodes -->
         <g class="node" id="nBat"><rect x="5" y="14" width="110" height="68" rx="3"/>
@@ -234,7 +237,7 @@ table{width:100%;border-collapse:collapse}
           <text class="t1" x="14" y="153">Charge port</text><text class="t2" x="14" y="167">via battery flags</text>
           <text class="t3" id="tChg" x="14" y="185">not tested</text></g>
         <g class="node dim"><rect x="140" y="135" width="110" height="60" rx="3"/>
-          <text class="t1" x="149" y="153">Motor controller</text><text class="t2" x="149" y="167">OBD-II port</text>
+          <text class="t1" x="149" y="153">Motor controller</text><text class="t2" x="149" y="167">forward, reverse, brake</text>
           <text class="t2" x="149" y="185">not monitored</text></g>
         <g class="node dim"><rect x="315" y="135" width="110" height="60" rx="3"/>
           <text class="t1" x="324" y="153">12 V system</text><text class="t2" x="324" y="167">DC-DC, loads, handbrake</text>
@@ -281,7 +284,9 @@ table{width:100%;border-collapse:collapse}
 <footer class="sb">
   <span class="led" id="led"></span><span id="srcText">Not connected</span>
   <span class="sep"></span>
-  <button class="btn sm" id="bConnect">Connect gateway</button>
+  <span class="hide" id="gwBox"><select class="in" id="gwSel" title="Gateways connected to the backend"></select>
+  <button class="btn sm" id="bGw">Use gateway</button><span class="sep"></span></span>
+  <button class="btn sm" id="bConnect">Connect USB board</button>
   <select class="in" id="baud" title="Must match the board firmware"><option value="115200" selected>115200 baud</option><option value="921600">921600 baud</option></select>
   <button class="btn sm" id="bFile">Replay file</button>
   <button class="btn sm" id="bDemo" title="Replays data/raw/bms_log_car_Bako.txt (page must be served over http)">Demo recording</button>
@@ -334,6 +339,8 @@ let run = null, locked = null;       // run = active test window; locked = last 
 let source = null;                   // 'serial' | 'replay' | null
 let serialPort = null, serialReader = null, replayTimer = null, chargeTest = null, chargeResult = null;
 let activePane = 'pTiming', evRendered = -1, lastTestsHtml = '';
+// Backend link: present when the page is opened from the backend (http://<pc>:8000/station).
+let BACKEND = false, GW_LIST = [], gwId = null, frameWs = null, SAVE = {cls:'', text:''};
 
 const $ = id => document.getElementById(id);
 const u16le = (b,i) => b[i] | (b[i+1]<<8);
@@ -408,7 +415,7 @@ const CHECKS = [
   {id:'sum',     k:'K01', comp:'Cell sense wires',name:'Pack voltage equals sum of cells',  exp:'within 1 % or 0.5 V'},
   {id:'fault',   k:'K01', comp:'BMS',             name:'No battery fault',                  exp:'level 0, code 0'},
   {id:'cont',    k:'K03', comp:'Main contactor',  name:'Main contactor closed',             exp:'closed'},
-  {id:'soc',     k:'K01', comp:'Battery pack',    name:'Charge level for release',          exp:`at least ${LIM.socWarn} %`, prov:true, warnOnly:true},
+  {id:'soc',     k:'K01', comp:'Battery pack',    name:'Charge level for release',          exp:`at least ${LIM.socWarn} %, figures agree`, prov:true, warnOnly:true},
 ];
 
 function evaluate(t0,t1){
@@ -478,15 +485,35 @@ function evaluate(t0,t1){
     d<=tol ? set('sum','pass',`${sum.toFixed(2)} V, diff ${d.toFixed(2)}`) : set('sum','fail',`diff ${d.toFixed(2)} V`,`The pack voltage (${S.pack.toFixed(1)} V) and the sum of the cells (${sum.toFixed(2)} V) disagree: a cell sense wire or a decoding problem.`); }
 
   if(S.fault===null) set('fault','fail','no data','No battery status received.');
-  else (S.fault===0&&S.err===0) ? set('fault','pass','none') : set('fault','fail',`level ${S.fault}, code ${S.err}`,`The battery reports fault level ${S.fault}, error code ${S.err}. Confirm its meaning with BAKO before release.`);
+  else if(S.fault===0&&S.err===0) set('fault','pass','none');
+  else { const name=FAULT_CODES[S.err];
+    const what = S.fault===1 ? `Severe battery fault (level 1): the battery manual says stop the vehicle immediately.`
+                             : `Battery fault level ${S.fault} (less severe than level 1).`;
+    set('fault','fail',`level ${S.fault}, code ${S.err}`,
+        `${what} Code ${S.err}: ${name || 'not listed in the battery documentation'}. Do not release the car until it is cleared.`); }
 
   if(S.flags===null) set('cont','fail','no data','No battery status received.');
   else (S.flags&0x10) ? set('cont','pass','closed') : set('cont','fail','open','Main contactor open: the car is not switched on, or a contactor or wiring fault.');
 
+  const socV=socFromCells();
   if(S.soc===null) set('soc','warn','no data','No charge level yet.');
-  else S.soc>=LIM.socWarn ? set('soc','pass',`${S.soc} %`) : set('soc','warn',`${S.soc} %`,`Charge level ${S.soc} %: charge the battery before release.`);
+  else { const val = socV===null ? `${S.soc} %` : `${S.soc} %, cells ~${socV} %`;
+    if(socV!==null && Math.abs(S.soc-socV)>25)
+      set('soc','warn',val,`The battery reports ${S.soc} % but the cell voltages suggest about ${socV} %. The battery's figure can drift: check the charge shown on the car's dashboard.`);
+    else if(Math.min(S.soc, socV===null?S.soc:socV) < LIM.socWarn)
+      set('soc','warn',val,`Charge level about ${S.soc} %: charge the battery before release.`);
+    else set('soc','pass',val); }
   return R;
 }
+
+// Battery fault codes, level 1 (docs/bat72230Ah.pdf). Other codes are not documented.
+const FAULT_CODES = {1:'battery over-temperature', 2:'pack voltage too high', 3:'pack voltage too low',
+  4:'discharge over-current (possible short circuit)', 5:'a cell voltage too high', 6:'a cell voltage too low'};
+// Voltage-based charge estimate calibrated by the ISS team against the car's dashboard
+// (docs/main.pdf, section 9.2.4): 2500 mV per cell = 0 %, 3387 mV = 100 %. The battery's own
+// SOC byte can drift; LiFePO4 voltage is flat mid-range, so treat both as estimates.
+function socFromCells(){ const have=S.cells.filter(v=>v!==null); if(have.length<N_CELLS) return null;
+  const avg=have.reduce((a,b)=>a+b,0)/have.length; return Math.max(0,Math.min(100,Math.round((avg-2500)/(3387-2500)*100))); }
 
 // ---------- Record ----------
 function chassis(){ return $('iCh').value.trim() || 'UNKNOWN'; }
@@ -518,6 +545,9 @@ function finishRun(){
   locked={R, fail:fails>0, fails, warns, t0:run.t0, t1:run.end};
   run=null;
   if(!fails) rec('stage_pass','Battery stage verified','','','','pass');
+  SAVE={cls:'', text:'Saving to the build record...'};
+  saveResult('battery_stage', fails ? 'fail' : 'pass', CHECKS.map(c=>({id:c.id, k:c.k, component:c.comp, name:c.name,
+    limit:c.exp, value:R[c.id].val, status:R[c.id].status, detail:R[c.id].detail||null})));
 }
 
 // ---------- Charge port test (K22) ----------
@@ -528,23 +558,27 @@ function checkCharge(){
   if(cable&&charging&&neg){
     rec('check','Charge port and charging',`${S.cur.toFixed(1)} A`,'A','cable flag, charging flag, negative current','pass','battery (CAN-B), K22');
     chargeResult={status:'pass', val:`${S.cur.toFixed(1)} A`}; chargeTest=null;
+    saveResult('charge_port','pass',[{id:'charge', k:'K22', component:'Charge port', name:'Charge port detected',
+      limit:'cable and charging flags, negative current', value:chargeResult.val, status:'pass'}]);
   } else if(S.now>=chargeTest.end){
     const why=!cable?'cable not detected':!charging?'not charging':'no charging current';
     rec('check','Charge port and charging',why,'','cable flag, charging flag, negative current','fail','battery (CAN-B), K22');
     rec('anomaly',`Charge port test failed: ${why}. Check the charge port wiring and detection line.`,'','','','fail','battery (CAN-B), K22');
     chargeResult={status:'fail', val:why, detail:`Charger not seen within 60 s (${why}). Check the charge port wiring and the detection line.`}; chargeTest=null;
+    saveResult('charge_port','fail',[{id:'charge', k:'K22', component:'Charge port', name:'Charge port detected',
+      limit:'cable and charging flags, negative current', value:why, status:'fail', detail:chargeResult.detail}]);
   }
 }
 
 // ---------- Coverage ----------
 const COMPONENTS = [
  ['K01','Battery and BMS','Battery CAN data','now'],['K02','Battery CAN link','Battery CAN data','now'],['K03','Main contactors','Battery CAN data','now'],
- ['K04','HV path to motor controller','Motor-controller CAN (OBD-II tap)','later'],['K05','Motor controller','Motor-controller CAN (OBD-II tap)','later'],['K06','Motor and temperature sensor','Motor-controller CAN (OBD-II tap)','later'],
+ ['K04','HV path to motor controller','Drive test (motor controller has no CAN)','later'],['K05','Motor controller','Drive test (no CAN on this car)','later'],['K06','Motor and temperature sensor','Motor probe (ISS board J6 to J8)','later'],
  ['K07','HV isolation','Insulation tester, BAKO staff only','later'],['K08','DC-DC converter','ISS board inputs','later'],['K09','12 V bus, relays, fuses','ISS board inputs','later'],
- ['K10','Earth straps','Multimeter reading','later'],['K11','Harness connectors','Operator confirmation','later'],['K12','Headlights','Current-signature test','later'],
- ['K13','Tail lights','Current-signature test','later'],['K14','Brake lights','Current-signature test','later'],['K15','Indicators','Current-signature test','later'],['K16','Horn','Current-signature test','later'],
- ['K17','Wiper and washer','Current-signature test','later'],['K18','Dashboard','Operator confirmation','later'],['K19','Handbrake switch','ISS board inputs','later'],
- ['K20','Key, throttle, direction','Motor-controller CAN (OBD-II tap)','later'],['K21','Solar panel and MPPT','ISS board inputs','later'],['K22','Charge port','Battery CAN flags, charger plugged in','now'],
+ ['K10','Earth straps','Multimeter reading','later'],['K11','Harness connectors','Operator confirmation','later'],['K12','Headlights','Dashboard wires 17 and 18 (low, high beam)','later'],
+ ['K13','Side and tail lights','Dashboard wire 19','later'],['K14','Brake lights','Dashboard brake wire','later'],['K15','Indicators','Dashboard wires Z3 and Z4 (left, right)','later'],['K16','Horn','Current-signature test','later'],
+ ['K17','Wiper and washer','Current-signature test','later'],['K18','Dashboard','Operator confirmation','later'],['K19','Handbrake switch','ISS board J4 (dashboard wire D5)','later'],
+ ['K20','Key, throttle, direction','Dashboard wires D1 and D2 (forward, reverse)','later'],['K21','Solar panel and MPPT','ISS board inputs','later'],['K22','Charge port','Battery CAN flags, charger plugged in','now'],
  ['K23','GPS module','Operator confirmation','later'],['K24','Temperature probes','ISS board inputs','later'],['K25','Gateway','Station link','now'],
 ];
 function coverState(){
@@ -566,9 +600,9 @@ function renderBanner(){
   else if(run){ const left=Math.max(0,Math.ceil((run.end-S.now)/1000)); p=Math.min(1,(S.now-run.t0)/WINDOW_MS);
     cls='run'; state='TESTING'; title=`Collecting battery data, ${left} s left`; sub=`Vehicle ${chassis()}, attempt ${attempt}. Keep the car on and the gateway connected.`; act='Testing'; dis=true; }
   else if(locked && locked.fail){ cls='fail'; state='FAIL'; title=`${locked.fails} of ${CHECKS.length} tests failed`;
-    sub=`Vehicle ${chassis()}, attempt ${attempt}. Fix the items below, then re-test. Result recorded.`; act='Re-test after fix'; p=0; }
+    sub=`Vehicle ${chassis()}, attempt ${attempt}. Fix the items below, then re-test. ${SAVE.text}`; act='Re-test after fix'; p=0; }
   else if(locked){ cls='pass'; state='PASS'; title=`Battery stage verified${locked.warns?`, ${locked.warns} warning${locked.warns>1?'s':''}`:''}`;
-    sub=`Vehicle ${chassis()}, attempt ${attempt}. Result recorded in the build record.`; act='Test again'; }
+    sub=`Vehicle ${chassis()}, attempt ${attempt}. ${SAVE.text}`; act='Test again'; }
   else if(!S.frames){ cls='idle'; state='WAITING'; title='Connected, waiting for CAN data';
     sub='No frames yet. Check that the car is on and CAN-H, CAN-L and ground are connected.'; act='Start test'; dis=true; }
   else { cls='ready'; state='READY'; title=`Ready to test vehicle ${chassis()}`; sub='Battery data is arriving. Start the test to record a result.'; act='Start test'; }
@@ -623,7 +657,7 @@ function renderMap(st){
   cls($('wCan'),'wire '+canSt); cls($('wCanL'),'wl '+(canSt==='fail'?'fail':''));
   $('wCanL').textContent = silent ? 'CAN-B, no data' : 'CAN-B';
   cls($('nGw'),'node '+(source? '' : 'dim'));
-  $('tGw').textContent = !source ? 'offline' : source==='serial' ? 'live' : 'replay';
+  $('tGw').textContent = !source ? 'offline' : source==='serial' ? 'live, USB' : source==='gateway' ? 'live, Wi-Fi' : 'replay';
   $('rxLed').setAttribute('fill', source && performance.now()-S.lastWall<120 ? '#4ac26b' : '#4a5158');
   cls($('wUsb'),'wire '+(source?'':'dim'));
   $('tSt').textContent = `${events.length} events`;
@@ -646,7 +680,8 @@ function renderBattery(){
   const f=S.flags, on=m=>f===null?'--':(f&m)?'closed':'open', yn=m=>f===null?'--':(f&m)?'yes':'no';
   $('kv').innerHTML=`<span>Discharge contactor</span><b>${on(0x10)}</b><span>BMS ready</span><b>${yn(0x08)}</b>
     <span>Charge contactor</span><b>${on(0x20)}</b><span>Charge cable</span><b>${yn(0x01)}</b>
-    <span>Discharge limit</span><b>${S.dlim===null?'--':S.dlim.toFixed(0)+' A'}</b><span>Charging</span><b>${yn(0x02)}</b>`;
+    <span>Discharge limit</span><b>${S.dlim===null?'--':S.dlim.toFixed(0)+' A'}</b><span>Charging</span><b>${yn(0x02)}</b>
+    <span>Charge (cells)</span><b>${socFromCells()===null?'--':'~'+socFromCells()+' %'}</b><span>Battery depleted</span><b style="${f!==null&&(f&0x04)?'color:var(--warn-fg)':''}">${yn(0x04)}</b>`;
   renderCells();
   $('temps').innerHTML=S.temps.map((v,i)=>{ const out=v!==null&&(v<LIM.tMin||v>LIM.tMax);
     return `<div>Sensor ${i+1}<b class="${out||S.tempsAbsent[i]?'bad':''}">${v===null?(S.tempsAbsent[i]?'absent':'--'):v+' °C'}</b></div>`; }).join('');
@@ -759,7 +794,7 @@ function feed(t,ev){ S.feed.push({t,ev}); if(S.feed.length>60) S.feed.splice(0,S
 function setSource(kind,label){
   source=kind;
   $('srcText').textContent=label;
-  $('led').className='led '+(kind==='serial'?'on':kind==='replay'?'rp':'');
+  $('led').className='led '+(kind==='serial'||kind==='gateway'?'on':kind==='replay'?'rp':'');
   $('bStop').disabled=!kind;
   $('bConnect').disabled = kind==='serial';
   if(kind) feed(`source: ${label}`,true);
@@ -801,6 +836,7 @@ function startReplay(text,label){
 }
 async function stopAll(){
   if(replayTimer){ clearInterval(replayTimer); replayTimer=null; }
+  if(frameWs){ const w=frameWs; frameWs=null; w.onclose=null; try{ w.close(); }catch(e){} }
   try{ if(serialReader){ await serialReader.cancel(); serialReader=null; } }catch(e){}
   try{ if(serialPort){ await serialPort.close(); serialPort=null; } }catch(e){}
   if(source) setSource(null,'Not connected');
@@ -809,6 +845,62 @@ function resetAll(){
   S.cells.fill(null); S.cellSeen.fill(-1); S.temps=[null,null,null,null]; S.tempsAbsent=[false,false,false,false]; S.tempsSeen=-1;
   S.pack=S.soc=S.cur=S.flags=S.fault=S.err=S.cmax=S.cmin=S.dlim=S.chgV=S.chgA=null; S.frames=0; S.raw=[]; S.feed=[]; S.rxErr=null; S.lastWall=0;
   resetTiming(); locked=null; chargeTest=null; chargeResult=null;
+}
+
+// ---------- Backend link (gateway over Wi-Fi, build record) ----------
+async function detectBackend(){
+  try{ const r=await fetch('/api/config',{cache:'no-store'}); BACKEND = r.ok && !!(await r.json()).models; }catch(e){ BACKEND=false; }
+  if(!BACKEND){ setRec('not linked (open from the backend)',''); return; }
+  $('gwBox').classList.remove('hide');
+  await loadGateways(); refreshRec();
+  setInterval(loadGateways, 5000);
+}
+async function loadGateways(){
+  try{ GW_LIST=(await fetch('/api/gateways').then(r=>r.json())).filter(g=>g.connected); }catch(e){ GW_LIST=[]; }
+  const sel=$('gwSel'), keep=sel.value;
+  sel.innerHTML = GW_LIST.length ? GW_LIST.map(g=>`<option value="${esc(g.gateway_id)}">${esc(g.gateway_id)}${g.session_id?'':' (no car)'}</option>`).join('')
+                                 : '<option value="">no gateway online</option>';
+  if(GW_LIST.some(g=>g.gateway_id===keep)) sel.value=keep;
+  $('bGw').disabled = !GW_LIST.length || source==='gateway';
+}
+async function connectGateway(){
+  const id=$('gwSel').value;
+  if(!id){ showMsg('No gateway is connected to the backend. Check that the board is powered, on the Wi-Fi, and that its config.h points to this PC.'); return; }
+  await stopAll(); hideMsg(); resetAll();
+  const g=GW_LIST.find(x=>x.gateway_id===id);
+  if(g && g.session_id){ try{ const s=await fetch('/api/sessions/'+g.session_id).then(r=>r.json()); if(s.session) $('iCh').value=s.session.chassis_id; }catch(e){} }
+  refreshRec();
+  const proto = location.protocol==='https:' ? 'wss' : 'ws';
+  const w = new WebSocket(`${proto}://${location.host}/ws/frames?gateway=${encodeURIComponent(id)}`);
+  frameWs=w; gwId=id;
+  w.onopen=()=>{ setSource('gateway',`Gateway ${id} over Wi-Fi`); $('bGw').disabled=true; };
+  w.onmessage=e=>{ const m=JSON.parse(e.data); if(m.type!=='frame') return; const d=m.data;
+    handleLine(`[${d.ms}ms] ID: 0x${d.id} DLC: ${d.dlc} Data: ${d.data}`); };
+  w.onclose=()=>{ if(frameWs===w){ frameWs=null; setSource(null,'Not connected'); showMsg('Lost the connection to the backend. Check that it is still running.'); } };
+}
+function setRec(text, cls){ const e=$('recState'); e.textContent=text; e.className='ro recst '+(cls||''); }
+async function findSession(){
+  if(!BACKEND) return null;
+  try{ const list=await fetch('/api/sessions').then(r=>r.json()); return list.find(s=>s.chassis_id===chassis() && s.status==='open') || null; }catch(e){ return null; }
+}
+async function refreshRec(){
+  if(!BACKEND) return;
+  const s=await findSession();
+  s ? setRec(`session ${s.session_id} open, phase ${s.phase}`,'ok') : setRec(`no open session for ${chassis()}`,'warn');
+}
+async function saveResult(test, result, checks){
+  if(source==='replay'){ SAVE={cls:'', text:'Replay: not saved to the build record.'}; return; }
+  if(!BACKEND){ SAVE={cls:'warn', text:'Kept on this page only (not opened from the backend).'}; return; }
+  const s=await findSession();
+  if(!s){ SAVE={cls:'warn', text:`Not saved: no open session for ${chassis()}. Open one in the line app, then re-test.`}; setRec(`no open session for ${chassis()}`,'warn'); return; }
+  const body={type:'station_check', session:s.session_id, chassis:s.chassis_id, operation:'P3-BATT-CHECK', test, result,
+    attempt: test==='battery_stage'?attempt:null, user:$('iOp').value.trim()||null, client_time:new Date().toISOString(),
+    source: source==='gateway' ? `gateway ${gwId}` : 'USB board', checks};
+  try{
+    const r=await fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok){ SAVE={cls:'ok', text:`Saved to the build record (session ${s.session_id}).`}; setRec(`saved, session ${s.session_id}`,'ok'); }
+    else { const t=(await r.json().catch(()=>({}))).detail||r.status; SAVE={cls:'bad', text:`Not saved: ${t}`}; setRec('save failed','bad'); }
+  }catch(e){ SAVE={cls:'bad', text:'Not saved: backend unreachable.'}; setRec('save failed','bad'); }
 }
 
 // ---------- Export ----------
@@ -820,7 +912,9 @@ $('bCsv').onclick=()=>{ const cols=['case_id','timestamp','kind','activity','res
 $('bRaw').onclick=()=>download(`${chassis()}_raw_${stamp()}.txt`,S.raw.join('\n'),'text/plain');
 
 // ---------- Wiring ----------
-$('bAction').onclick=()=>{ if(!source) connectSerial(); else startRun(); };
+$('bAction').onclick=()=>{ if(source) startRun(); else if(BACKEND && GW_LIST.length) connectGateway(); else connectSerial(); };
+$('bGw').onclick=()=>connectGateway();
+$('iCh').addEventListener('change', refreshRec);
 $('bConnect').onclick=connectSerial;
 $('bFile').onclick=()=>$('file').click();
 $('file').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>startReplay(t,f.name)); e.target.value=''; };
@@ -844,6 +938,7 @@ window.addEventListener('resize',()=>{ if(activePane==='pTiming') drawTiming(); 
 
 render();
 setInterval(render,250);
+detectBackend();
 </script>
 </body>
 </html>

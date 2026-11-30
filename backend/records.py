@@ -15,7 +15,9 @@ if TYPE_CHECKING:
 APP_EVENT_TYPES = {
     "bind_gateway", "phase_change", "operation_start", "operation_end",
     "confirmation", "manual_check", "anomaly", "intervention", "alert_ack", "completion",
+    "station_check",
 }
+CHECK_STATUSES = {"pass", "fail", "warn"}
 RESULTS = {"ok", "not_ok"}
 
 
@@ -216,6 +218,9 @@ def record_event(rt: "Runtime", body: dict) -> dict:
         rt.hub.publish("session", get_session(rt, session["session_id"]))
         return {"event": ev}
 
+    if type_ == "station_check":
+        return {"event": _station_check(rt, session, body, user, ct)}
+
     # Remaining types are tied to a route operation and/or station.
     code = body.get("operation")
     op = rt.cfg.operation(model, code)
@@ -304,6 +309,36 @@ def record_event(rt: "Runtime", body: dict) -> dict:
         return {"event": ev}
 
     raise EventError(f"unhandled event type {type_}")  # pragma: no cover
+
+
+def _station_check(rt: "Runtime", session: dict, body: dict, user: str | None, ct: str | None) -> dict:
+    """One locked result from the connectivity check station page: the overall verdict and every
+    individual test (name, limit, measured value, status), stored in the event payload so the build
+    record PDF can list them."""
+    result = body.get("result")
+    if result not in {"pass", "fail"}:
+        raise EventError("result must be 'pass' or 'fail'")
+    checks = body.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise EventError("checks must be a non-empty list")
+    clean = []
+    for c in checks[:50]:
+        if not isinstance(c, dict) or c.get("status") not in CHECK_STATUSES:
+            raise EventError("each check needs a status of 'pass', 'fail' or 'warn'")
+        clean.append({k: (str(c[k])[:300] if c.get(k) is not None else None)
+                      for k in ("id", "component", "k", "name", "limit", "value", "status", "detail")})
+    code = body.get("operation")
+    op = rt.cfg.operation(session["model"], code) if code else None
+    if code and op is None:
+        raise EventError(f"operation {code!r} is not in the route of model {session['model']}")
+    station = body.get("station") or (op or {}).get("station") or session["station"]
+    phase = body.get("phase", (op or {}).get("phase", session["phase"]))
+    payload = {"result": result, "test": str(body.get("test") or "battery_stage")[:60],
+               "attempt": body.get("attempt"), "source": str(body.get("source") or "")[:80],
+               "failed": sum(c["status"] == "fail" for c in clean),
+               "warnings": sum(c["status"] == "warn" for c in clean), "checks": clean}
+    return log_event(rt, session, "station_check", phase=phase, operation=code, station=station,
+                     user=user, resource="station page", client_time=ct, payload=payload)
 
 
 _DATA_URL = re.compile(r"^data:image/(png|jpeg|jpg|webp);base64,(.+)$", re.S)

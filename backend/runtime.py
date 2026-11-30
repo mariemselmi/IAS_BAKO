@@ -28,6 +28,7 @@ class Runtime:
         self.cfg = Config(config_path)
         self.db = Database(db_path)
         self.hub = Hub()
+        self.frames_hub = Hub()   # every CAN frame, only for station pages that subscribe
         self.live: dict[str, GatewayState] = {}
         self.writers: dict[str, asyncio.StreamWriter] = {}
         self.alerts = AlertEngine(self)
@@ -130,6 +131,7 @@ class Runtime:
     async def start(self, tcp_host: str = "0.0.0.0", tcp_port: int = 5000) -> None:
         self.loop = asyncio.get_running_loop()
         self.hub.attach(self.loop)
+        self.frames_hub.attach(self.loop)
         await self.ingest.serve(tcp_host, tcp_port)
         log.info("gateway TCP ingest listening on %s:%d", tcp_host, tcp_port)
         self._tasks = [asyncio.create_task(self._every(1.0, self.tick), name="tick"),

@@ -10,3 +10,6 @@ build/
 .idea/
 .pio/
 var/
+
+# local Wi-Fi credentials for the gateway firmware
+firmware/**/secrets.h

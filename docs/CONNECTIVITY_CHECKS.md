@@ -17,7 +17,8 @@ values and thresholds must be confirmed with BAKO (questions at the end).
 | Tag | Method | What it sees | Ready? |
 |---|---|---|---|
 | `CAN-B` | **Battery CAN line**, read by our gateway | Battery management system: pack, 19 cells, 4 temperatures, faults, contactors, charge-cable flag | **Working** (2026-11-23, ~100 % capture) |
-| `CAN-M` | **OBD-II port CAN** (pin 6 H, pin 14 L), read by our gateway | Motor controller (MCU): bus voltage and current, motor and controller temperature, relay and precharge states, direction, running, faults. Frame `0x0CF181EF` | Shown working by the ISS team on a BAKO Bee (`report1.pdf`). **We need BAKO's signal Excel** to decode it |
+| ~~`CAN-M`~~ | ~~OBD-II port CAN~~ | **Dropped 2026-11-29.** The car's wiring diagram shows no OBD port and no motor-controller CAN: the motor controller uses plain wires. The CAN bus is battery + dashboard only (`DOCS_FINDINGS.md`) | n/a |
+| `DASH` | **Dashboard signal wires**, read by board inputs | One wire per light and switch at the dashboard connector: turn signals Z3/Z4, low and high beam 17/18, side lights 19, fog 21, brake, handbrake D5, forward D1, reverse D2. 12 V when on | Wire list from the wiring diagram. Needs one board input per signal |
 | `BOARD` | **ISS board sensor inputs** | DC in (up to ~72 V), DC out (12 V), MPPT in, HB (handbrake, 12 V level), 2 current inputs (ACS712), 3 temperature probes (DS18B20) | Hardware exists. **Firmware does not read them yet** |
 | `TOOL` | **Handheld instrument**, value typed into the app by the operator | Multimeter (resistance, continuity, voltage), clamp meter (current), insulation tester (BAKO only) | Needs the operator app (B2) |
 | `OPER` | **Operator confirmation**, guided by the app | Things no sensor sees: connector seated, display boots, GPS LED on | Needs the operator app (B2) |

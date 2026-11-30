@@ -213,6 +213,10 @@ class Ingestor:
             self.rt.alerts.evaluate_battery(st)
         self._maybe_snapshot(st, now)
         self._feed(st, can_id, line.data, now)
+        # Full-rate stream for the station page (connectivity check), which needs every frame
+        # to judge rates and gaps. Hub.publish returns at once when no station page is connected.
+        self.rt.frames_hub.publish("frame", {"gateway": st.gateway_id, "ms": int(clock.now().timestamp() * 1000),
+                                             "id": f"{can_id:08X}", "dlc": line.dlc, "data": line.data.hex(" ").upper()})
         self._push(st)
 
     def _feed(self, st: GatewayState, can_id: int, data: bytes, now: str) -> None:

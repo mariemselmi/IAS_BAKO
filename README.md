@@ -162,7 +162,12 @@ lists the design rules and the checklist of generic-looking patterns it avoids.
 - **Tabs:** bus timing (every frame on a 10 s timeline, gaps shaded red), build record (every
   event, exportable as JSON or CSV with the raw CAN log), component coverage K01 to K25, CAN trace.
 
-To run it:
+**With the backend (recommended):** start `python -m backend` and open
+`http://localhost:8000/station`. The page then reads the Wi-Fi gateway's frames through the
+backend (**Connect gateway**) and saves every result to the vehicle's build record (header field
+"Build record"). Replays are never saved. Full hardware procedure: `docs/HARDWARE_TEST.md`.
+
+**Standalone, board on USB** (receiver_mcp2515 firmware, results stay in the page):
 
 1. Close the Arduino Serial Monitor (only one program can use the port).
 2. In the `bako_can` folder: `python -m http.server 8000`
@@ -201,7 +206,7 @@ no charger plugged in.
 | ISS board firmware (`receiver_mcp2515`) | flashed and tested on the car |
 | Plain ESP32 receiver and bench sender | compile cleanly, not yet flashed (needs the two-board bench kit) |
 | Connectivity check page (`ui/`) | working on recordings and test scenarios; not yet run live on the car |
-| Backend (ingest, binding, event log, alerts, gaps, KPIs, reports, API, WebSocket) | working, 17/17 tests pass; run end to end with the simulator replaying the real recording |
+| Backend (ingest, binding, event log, alerts, gaps, KPIs, reports, API, WebSocket) | working, 19/19 tests pass; run end to end with the simulator replaying the real recording |
 | Operator / manager phone app (`/app`) | working in the browser; QR scan needs a browser with BarcodeDetector (Chrome on Android), otherwise type the chassis ID |
 | Dashboard (`/dashboard`) | working: live view, vehicle history, analytics, alerts, reports, exports |
 | Gateway firmware (`firmware/gateway`) | compiles (PlatformIO, ESP32); **not yet flashed or tested on the board**; pins, dividers, ACS712 variant, probe addresses and cellular module still to confirm |
